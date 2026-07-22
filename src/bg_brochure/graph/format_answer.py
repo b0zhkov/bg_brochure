@@ -7,6 +7,7 @@ Maps link, optional savings + friendly FOMO reminder.
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import Any
 
 from bg_brochure.constants import (
@@ -389,6 +390,95 @@ def ranking_uses_demo_catalog(ranking: dict[str, Any] | None) -> bool:
     return demo_hits >= max(1, len(sources) // 2)
 
 
+_ELECTRONICS_HINTS = (
+    "телевизор",
+    "лаптоп",
+    "смартфон",
+    "телефон",
+    "слушалки",
+    "таблет",
+    "хладилник",
+    "пералня",
+    "монитор",
+    "tv",
+    "laptop",
+    "phone",
+)
+
+
+def ranking_electronics_skewed(ranking: dict[str, Any] | None) -> bool:
+    """True when answer looks tech-heavy and only one electronics chain dominates."""
+    if not ranking:
+        return False
+    baskets = ranking.get("ranked_baskets") or []
+    if not baskets:
+        return False
+    # Detect electronics-ish shopping list / product names
+    names: list[str] = []
+    for basket in baskets[:3]:
+        for line in basket.get("line_items") or []:
+            names.append(str(line.get("item_name") or "").casefold())
+            names.append(str(line.get("chosen_product_name") or "").casefold())
+    blob = " ".join(names)
+    if not any(hint in blob for hint in _ELECTRONICS_HINTS):
+        return False
+    brands = [
+        str(b.get("store_brand") or b.get("store_id") or "").casefold()
+        for b in baskets[:5]
+    ]
+    electronics_brands = {
+        "zora",
+        "technopolis",
+        "technomarket",
+        "maxxmart",
+        "temax",
+        "techmart",
+        "technomix",
+    }
+    present = {b for b in brands if any(e in b for e in electronics_brands)}
+    # Skewed if Zora is present and no second specialist chain in top results
+    has_zora = any("zora" in b for b in brands)
+    others = {b for b in present if "zora" not in b}
+    return has_zora and len(others) == 0 and len(present) <= 1
+
+
+def format_validity_note(ranking: dict[str, Any] | None) -> str | None:
+    """Short 'valid until' note from best-basket line items when available."""
+    if not ranking:
+        return None
+    baskets = ranking.get("ranked_baskets") or []
+    if not baskets:
+        return None
+    dates: list[datetime] = []
+    for line in baskets[0].get("line_items") or []:
+        raw = line.get("valid_until")
+        if not raw:
+            continue
+        try:
+            if isinstance(raw, datetime):
+                dt = raw
+            else:
+                dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            dates.append(dt)
+        except (TypeError, ValueError):
+            continue
+    if not dates:
+        return None
+    # Earliest expiry among matched lines — conservative
+    earliest = min(dates)
+    try:
+        label = earliest.astimezone().strftime("%d.%m")
+    except Exception:
+        label = earliest.strftime("%d.%m")
+    sources = []
+    for line in baskets[0].get("line_items") or []:
+        tag = format_source_tag(str(line.get("source") or "") or None)
+        if tag and tag not in sources:
+            sources.append(tag)
+    src_part = f" · източник: {', '.join(sources[:2])}" if sources else ""
+    return f"Оферти валидни приблизително до {label}{src_part}."
+
+
 def collect_low_confidence_names(ranking: dict[str, Any] | None) -> list[str]:
     """Product names whose chosen line confidence is below threshold."""
     if not ranking:
@@ -544,6 +634,27 @@ def format_ranking_answer(ranking: dict[str, Any] | None) -> str:
     if ranking_has_app_exclusive(ranking):
         lines.append("")
         lines.append(APP_EXCLUSIVE_DISCLAIMER_BG)
+
+    # Trust / validity honesty
+    validity_note = format_validity_note(ranking)
+    if validity_note:
+        lines.append("")
+        lines.append(validity_note)
+
+    if ranking_uses_demo_catalog(ranking):
+        lines.append("")
+        lines.append(
+            "ℹ️ Част от цените са demo/fixture (не пълна седмична брошура). "
+            "Провери в магазина преди покупка."
+        )
+
+    if ranking_electronics_skewed(ranking):
+        lines.append("")
+        lines.append(
+            "ℹ️ Техника: каталогът може да е по-пълен за някои вериги "
+            "(напр. Zora) отколкото за Technopolis/Technomarket — "
+            "сравни и там ако купуваш голям уред."
+        )
 
     if ranking.get("origin") is None:
         lines.append("")

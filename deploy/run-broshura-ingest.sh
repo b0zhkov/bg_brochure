@@ -90,9 +90,14 @@ status_electronics=$?
 bg-brochure-gc --quarantine-uncredible --format json 2>/dev/null \
   | tee "${PROJECT_ROOT}/data/raw/gc-last.json" >/dev/null || true
 
-# Best-effort health snapshot after ingest (non-fatal)
-bg-brochure-status --format json 2>/dev/null \
-  | tee "${PROJECT_ROOT}/data/raw/catalog-status-last.json" >/dev/null || true
+# Health snapshot + optional Telegram alert on SLO fail (non-fatal for ingest exit)
+if [[ -x "${PROJECT_ROOT}/deploy/run-catalog-health.sh" ]]; then
+  "${PROJECT_ROOT}/deploy/run-catalog-health.sh" --strict --alert \
+    >/dev/null 2>>"${PROJECT_ROOT}/data/raw/catalog-alerts.log" || true
+else
+  bg-brochure-status --format json 2>/dev/null \
+    | tee "${PROJECT_ROOT}/data/raw/catalog-status-last.json" >/dev/null || true
+fi
 
 # Prefer non-zero if any pass failed
 if [[ "${status_all}" -ne 0 ]]; then

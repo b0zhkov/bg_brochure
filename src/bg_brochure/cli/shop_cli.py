@@ -785,6 +785,20 @@ def run_shop_cli(argv: list[str] | None = None) -> int:
             op["stage"] = stage
             op["unmatched"] = len(payload.get("unmatched_names") or [])
             op["city"] = payload.get("city")
+            # Phase 1: log unmatched for seed expansion
+            unmatched = payload.get("unmatched_names") or []
+            if unmatched:
+                try:
+                    from bg_brochure.db.unmatched_log import log_unmatched_queries
+
+                    log_unmatched_queries(
+                        list(unmatched),
+                        city=payload.get("city"),
+                        user_id=peer_id,
+                        message=message or user_input,
+                    )
+                except Exception:
+                    pass
             return emit(payload, args)
     except Exception as error:
         log_event(

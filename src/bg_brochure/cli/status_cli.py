@@ -38,15 +38,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--strict",
         action="store_true",
         help=(
-            "Exit non-zero when unhealthy or when active promos are "
-            "fixture/demo only (for cron / CI gates)."
+            "Exit non-zero when base health fails or production SLOs fail "
+            "(live promos, food floors, ingest age, vectors, electronics diversity)."
         ),
     )
     return parser
 
 
 def run_status_cli(argv: list[str] | None = None) -> int:
-    """Print catalog status; default exit 0; --strict fails on demo-only catalog."""
+    """Print catalog status; default exit 0; --strict fails on SLO violations."""
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
@@ -63,6 +63,8 @@ def run_status_cli(argv: list[str] | None = None) -> int:
                 return 1
             if status.active_live_promotions <= 0:
                 return 2
+            if not status.slo_ok:
+                return 3
         return success_code()
     except Exception as error:
         write_error_json(error)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -10,10 +11,7 @@ from typing import Any
 from psycopg import Connection
 
 from bg_brochure.config import PROJECT_ROOT
-from bg_brochure.constants import (
-    BROSHURA_ELECTRONICS_SELLER_MARKERS,
-    INGEST_REPORT_RELATIVE_PATH,
-)
+from bg_brochure.constants import INGEST_REPORT_RELATIVE_PATH
 from bg_brochure.ingest.extract_product_page import is_known_retail_seller
 from bg_brochure.ranking.brands import canonicalize_brand
 
@@ -42,6 +40,33 @@ _EXPECTED_ELECTRONICS_CHAINS: tuple[str, ...] = (
     "TeMax",
 )
 
+# Coverage SLOs (env-overridable) for free-tier production beta
+DEFAULT_SLO_MIN_LIVE_PROMOS = 50
+DEFAULT_SLO_MIN_FOOD_CHAIN = 5  # min active promos per core food chain
+DEFAULT_SLO_MIN_ELECTRONICS_PEER = 3  # min per electronics chain before "thin"
+DEFAULT_SLO_MAX_INGEST_AGE_HOURS = 96  # fail strict if last ingest older
+DEFAULT_SLO_MAX_MISSING_VECTOR_RATIO = 0.15  # 15% of active
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
 
 @dataclass
 class CatalogStatus:
@@ -60,9 +85,13 @@ class CatalogStatus:
     by_canonical_brand: dict[str, int] = field(default_factory=dict)
     zero_fill_chains: list[str] = field(default_factory=list)
     thin_electronics_chains: list[str] = field(default_factory=list)
+    thin_food_chains: list[str] = field(default_factory=list)
     last_ingest_report: dict[str, Any] | None = None
+    ingest_age_hours: float | None = None
     checked_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     healthy: bool = False
+    slo_ok: bool = False
+    slo_violations: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -142,6 +171,10 @@ def collect_catalog_status(connection: Connection) -> CatalogStatus:
                 status.active_live_promotions += count
 
     # Zero-fill / thin-chain health (expected multi-domain coverage)
+    food_floor = _env_int("BG_BROCHURE_SLO_MIN_FOOD_CHAIN", DEFAULT_SLO_MIN_FOOD_CHAIN)
+    electronics_floor = _env_int(
+        "BG_BROCHURE_SLO_MIN_ELECTRONICS_PEER", DEFAULT_SLO_MIN_ELECTRONICS_PEER
+    )
     brand_counts = {
         key.casefold(): value for key, value in status.by_canonical_brand.items()
     }
@@ -149,18 +182,9 @@ def collect_catalog_status(connection: Connection) -> CatalogStatus:
         count = brand_counts.get(chain.casefold(), 0)
         if count <= 0:
             status.zero_fill_chains.append(chain)
-        elif (
-            chain in _EXPECTED_ELECTRONICS_CHAINS
-            and count < 3
-            and any(
-                marker in chain.casefold()
-                for marker in (
-                    m.casefold() for m in BROSHURA_ELECTRONICS_SELLER_MARKERS[:6]
-                )
-            )
-        ):
-            status.thin_electronics_chains.append(f"{chain}:{count}")
-        elif chain in _EXPECTED_ELECTRONICS_CHAINS and count < 3:
+        elif chain in _EXPECTED_FOOD_CHAINS and count < food_floor:
+            status.thin_food_chains.append(f"{chain}:{count}")
+        elif chain in _EXPECTED_ELECTRONICS_CHAINS and count < electronics_floor:
             status.thin_electronics_chains.append(f"{chain}:{count}")
 
     report_path = PROJECT_ROOT / INGEST_REPORT_RELATIVE_PATH
@@ -171,6 +195,20 @@ def collect_catalog_status(connection: Connection) -> CatalogStatus:
             )
         except (OSError, json.JSONDecodeError, TypeError):
             status.warnings.append(f"could not read {report_path}")
+
+    # Ingest age from report finished_at
+    if status.last_ingest_report:
+        finished = status.last_ingest_report.get("finished_at")
+        if finished:
+            try:
+                finished_dt = datetime.fromisoformat(str(finished).replace("Z", "+00:00"))
+                if finished_dt.tzinfo is None:
+                    finished_dt = finished_dt.replace(tzinfo=timezone.utc)
+                status.ingest_age_hours = (
+                    now - finished_dt.astimezone(timezone.utc)
+                ).total_seconds() / 3600.0
+            except (TypeError, ValueError):
+                status.warnings.append("could not parse last ingest finished_at")
 
     if status.active_promotions == 0:
         status.warnings.append("no active promotions — reseed or ingest")
@@ -203,24 +241,106 @@ def collect_catalog_status(connection: Connection) -> CatalogStatus:
         status.warnings.append(
             "zero-fill chains: " + ", ".join(status.zero_fill_chains)
         )
+    if status.thin_food_chains:
+        status.warnings.append(
+            "thin food chains: " + ", ".join(status.thin_food_chains)
+        )
     if status.thin_electronics_chains:
         status.warnings.append(
             "thin electronics: " + ", ".join(status.thin_electronics_chains)
         )
 
+    # Base health: catalog is usable at all
     status.healthy = (
         status.active_promotions > 0
         and status.stores > 0
         and status.baselines > 0
     )
+    # Production SLOs (used by --strict and admin alerts)
+    status.slo_violations = evaluate_slo_violations(status)
+    status.slo_ok = len(status.slo_violations) == 0
+    if status.slo_violations:
+        for violation in status.slo_violations:
+            if violation not in status.warnings:
+                status.warnings.append(f"SLO: {violation}")
     status.checked_at = now
     return status
+
+
+def evaluate_slo_violations(status: CatalogStatus) -> list[str]:
+    """Return human-readable SLO failures for production gates."""
+    violations: list[str] = []
+    min_live = _env_int("BG_BROCHURE_SLO_MIN_LIVE_PROMOS", DEFAULT_SLO_MIN_LIVE_PROMOS)
+    max_age = _env_float(
+        "BG_BROCHURE_SLO_MAX_INGEST_AGE_HOURS", DEFAULT_SLO_MAX_INGEST_AGE_HOURS
+    )
+    max_missing_ratio = _env_float(
+        "BG_BROCHURE_SLO_MAX_MISSING_VECTOR_RATIO",
+        DEFAULT_SLO_MAX_MISSING_VECTOR_RATIO,
+    )
+    food_floor = _env_int("BG_BROCHURE_SLO_MIN_FOOD_CHAIN", DEFAULT_SLO_MIN_FOOD_CHAIN)
+
+    if status.active_live_promotions < min_live:
+        violations.append(
+            f"live promos {status.active_live_promotions} < min {min_live}"
+        )
+    if status.active_live_promotions <= 0:
+        violations.append("no live (non-fixture) promotions")
+    # Core food chains must each meet floor (Kaufland/Lidl/Billa at least)
+    brand_counts = {
+        key.casefold(): value for key, value in status.by_canonical_brand.items()
+    }
+    core_food = ("Lidl", "Kaufland", "Billa")
+    for chain in core_food:
+        count = brand_counts.get(chain.casefold(), 0)
+        if count < food_floor:
+            violations.append(f"food chain {chain} has {count} < floor {food_floor}")
+    if status.ingest_age_hours is None:
+        violations.append("no last ingest report (never ran or missing file)")
+    elif status.ingest_age_hours > max_age:
+        violations.append(
+            f"last ingest age {status.ingest_age_hours:.1f}h > max {max_age:.0f}h"
+        )
+    # Last ingest extracted nothing is a hard failure signal
+    report = status.last_ingest_report or {}
+    if report:
+        extracted = report.get("extracted")
+        upserted = report.get("upserted")
+        if extracted == 0 and upserted == 0:
+            violations.append("last ingest extracted=0 upserted=0")
+    if status.active_promotions > 0 and status.active_missing_vectors > 0:
+        ratio = status.active_missing_vectors / max(1, status.active_promotions)
+        if ratio > max_missing_ratio:
+            violations.append(
+                f"missing vectors {status.active_missing_vectors}/"
+                f"{status.active_promotions} ({ratio:.0%}) > {max_missing_ratio:.0%}"
+            )
+    # Electronics diversity: optional hard SLO (default off — free-tier catalog
+    # is often Zora-heavy). Enable with BG_BROCHURE_SLO_REQUIRE_ELECTRONICS_DIVERSITY=1
+    require_elec = os.environ.get(
+        "BG_BROCHURE_SLO_REQUIRE_ELECTRONICS_DIVERSITY", "0"
+    ).strip().lower() in {"1", "true", "yes", "on"}
+    electronics_counts = [
+        brand_counts.get(c.casefold(), 0) for c in _EXPECTED_ELECTRONICS_CHAINS
+    ]
+    peers_ok = sum(1 for c in electronics_counts if c >= 3)
+    if peers_ok < 2:
+        msg = (
+            f"electronics diversity low: only {peers_ok} chain(s) with ≥3 promos "
+            f"(want ≥2 among Technopolis/Zora/Technomarket/…)"
+        )
+        if require_elec:
+            violations.append(msg)
+        # Always already in warnings via thin_electronics_chains
+    return violations
 
 
 def status_to_dict(status: CatalogStatus) -> dict[str, Any]:
     """Serialize catalog status for JSON CLI output."""
     return {
         "healthy": status.healthy,
+        "slo_ok": status.slo_ok,
+        "slo_violations": list(status.slo_violations),
         "active_promotions": status.active_promotions,
         "active_grocery_promotions": status.active_grocery_promotions,
         "active_live_promotions": status.active_live_promotions,
@@ -233,8 +353,10 @@ def status_to_dict(status: CatalogStatus) -> dict[str, Any]:
         "by_source": dict(status.by_source),
         "by_canonical_brand": dict(status.by_canonical_brand),
         "zero_fill_chains": list(status.zero_fill_chains),
+        "thin_food_chains": list(status.thin_food_chains),
         "thin_electronics_chains": list(status.thin_electronics_chains),
         "last_ingest_report": status.last_ingest_report,
+        "ingest_age_hours": status.ingest_age_hours,
         "warnings": list(status.warnings),
         "checked_at": status.checked_at.isoformat(),
     }
@@ -243,7 +365,8 @@ def status_to_dict(status: CatalogStatus) -> dict[str, Any]:
 def format_status_text(status: CatalogStatus) -> str:
     """Human-readable catalog health."""
     lines = [
-        f"healthy={'yes' if status.healthy else 'no'}",
+        f"healthy={'yes' if status.healthy else 'no'} "
+        f"slo_ok={'yes' if status.slo_ok else 'no'}",
         f"active_promotions={status.active_promotions} "
         f"(grocery_sellers≈{status.active_grocery_promotions})",
         f"live={status.active_live_promotions} "
@@ -252,6 +375,8 @@ def format_status_text(status: CatalogStatus) -> str:
         f"stores={status.stores}",
         f"missing_vectors={status.active_missing_vectors}",
     ]
+    if status.ingest_age_hours is not None:
+        lines.append(f"ingest_age_hours={status.ingest_age_hours:.1f}")
     if status.by_seller:
         top = list(status.by_seller.items())[:8]
         lines.append(
@@ -266,6 +391,8 @@ def format_status_text(status: CatalogStatus) -> str:
         )
     if status.zero_fill_chains:
         lines.append("zero_fill: " + ", ".join(status.zero_fill_chains))
+    if status.thin_food_chains:
+        lines.append("thin_food: " + ", ".join(status.thin_food_chains))
     if status.thin_electronics_chains:
         lines.append("thin_electronics: " + ", ".join(status.thin_electronics_chains))
     if status.by_source:
@@ -281,6 +408,8 @@ def format_status_text(status: CatalogStatus) -> str:
             f"sanity_skip={report.get('skipped_sanity')} "
             f"at={report.get('finished_at')}"
         )
+    for violation in status.slo_violations:
+        lines.append(f"slo_fail: {violation}")
     for warning in status.warnings:
         lines.append(f"warning: {warning}")
     return "\n".join(lines)
