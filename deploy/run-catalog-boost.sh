@@ -21,6 +21,11 @@ export BG_BROCHURE_EMBED_URL="${BG_BROCHURE_EMBED_URL:-http://127.0.0.1:8765}"
 echo "== seeds from unmatched =="
 bg-brochure-seeds --format text || true
 
+echo "== brochure PDFs (if any under data/brochures/raw) =="
+if [[ "${BG_BROCHURE_BROCHURE_PDFS:-1}" == "1" ]]; then
+  bg-brochure-brochures --ingest --embed --move-processed --format text || true
+fi
+
 echo "== drain inbox =="
 bg-brochure-ingest --from-inbox-dir --embed --format json || true
 

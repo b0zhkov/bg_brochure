@@ -16,4 +16,12 @@ htmlcov/
 data/raw/
 data/inbox/*
 !data/inbox/.gitkeep
+# Brochure PDFs + extracted packs (large / weekly); keep README + .gitkeep
+data/brochures/raw/**
+!data/brochures/raw/.gitkeep
+data/brochures/extracted/**
+!data/brochures/extracted/.gitkeep
+data/brochures/processed/**
+!data/brochures/processed/.gitkeep
+*.pdf
 
