@@ -4,8 +4,11 @@ psycopg[binary]>=3.1
 # Runtime — HTTP ingest (broshura.bg discovery + product pages)
 httpx>=0.27
 
-# Runtime — PDF brochure text extract (data/brochures/raw)
+# Runtime — PDF brochure text extract + OCR for image flyers
 pypdf>=4.0
+pymupdf>=1.24
+pytesseract>=0.3
+Pillow>=10
 
 # Runtime — local embeddings fallback (768-d multilingual; pulls torch CPU)
 sentence-transformers>=3.0.0

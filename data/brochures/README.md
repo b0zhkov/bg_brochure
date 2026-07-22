@@ -81,3 +81,17 @@ The shop/rank path does **not** need to change when those land — only the extr
 ## Git
 
 PDFs and extracted packs are **gitignored** (large/binary). Only this README is tracked.
+
+
+## OCR (image flyers)
+
+Requires: `tesseract-ocr`, `tesseract-ocr-bul`, Python `pymupdf` + `pytesseract` + `Pillow`.
+
+```bash
+# Re-OCR archived PDFs (first N pages — tune env)
+export BG_BROCHURE_OCR_MAX_PAGES=20
+export BG_BROCHURE_OCR_DPI=120
+~/bg-brochure/deploy/run-ocr-processed.sh
+```
+
+OCR rows use `source=brochure_pdf_ocr` and lower confidence; ranking quality gates drop junk titles.

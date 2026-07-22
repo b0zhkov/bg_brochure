@@ -196,19 +196,49 @@ def collect_catalog_status(connection: Connection) -> CatalogStatus:
         except (OSError, json.JSONDecodeError, TypeError):
             status.warnings.append(f"could not read {report_path}")
 
-    # Ingest age from report finished_at
+    # Ingest age: freshest of broshura report, brochure extracts, catalog activity
+    age_candidates: list[datetime] = []
     if status.last_ingest_report:
         finished = status.last_ingest_report.get("finished_at")
         if finished:
             try:
-                finished_dt = datetime.fromisoformat(str(finished).replace("Z", "+00:00"))
+                finished_dt = datetime.fromisoformat(
+                    str(finished).replace("Z", "+00:00")
+                )
                 if finished_dt.tzinfo is None:
                     finished_dt = finished_dt.replace(tzinfo=timezone.utc)
-                status.ingest_age_hours = (
-                    now - finished_dt.astimezone(timezone.utc)
-                ).total_seconds() / 3600.0
+                age_candidates.append(finished_dt.astimezone(timezone.utc))
             except (TypeError, ValueError):
                 status.warnings.append("could not parse last ingest finished_at")
+    # Brochure extract mtimes
+    extracted_dir = PROJECT_ROOT / "data" / "brochures" / "extracted"
+    if extracted_dir.is_dir():
+        for path in extracted_dir.glob("*.json"):
+            try:
+                mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+                age_candidates.append(mtime)
+            except OSError:
+                pass
+    # Latest promotion touch
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT MAX(created_at) AS t FROM promotions WHERE valid_until >= %s",
+                (now,),
+            )
+            row = cursor.fetchone()
+            if row and row.get("t"):
+                ts = row["t"]
+                if getattr(ts, "tzinfo", None) is None:
+                    ts = ts.replace(tzinfo=timezone.utc)
+                age_candidates.append(ts)
+    except Exception:
+        pass
+    if age_candidates:
+        newest = max(age_candidates)
+        status.ingest_age_hours = (now - newest).total_seconds() / 3600.0
+    elif status.last_ingest_report is None:
+        status.warnings.append("no recent catalog activity timestamp")
 
     if status.active_promotions == 0:
         status.warnings.append("no active promotions — reseed or ingest")

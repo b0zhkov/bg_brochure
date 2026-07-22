@@ -15,8 +15,11 @@ from bg_brochure.cli.common import (
 )
 from bg_brochure.constants import FORMAT_JSON, FORMAT_TEXT
 from bg_brochure.ingest.brochure_pdf import (
+    PROCESSED_DIR,
     RAW_DIR,
+    discover_processed_pdfs,
     discover_raw_pdfs,
+    process_all_processed_brochures,
     process_all_raw_brochures,
     process_brochure_pdf,
 )
@@ -43,10 +46,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Root folder of chain subdirs with PDFs.",
     )
     parser.add_argument(
+        "--from-processed",
+        action="store_true",
+        help=f"Reprocess archived PDFs under {PROCESSED_DIR} (OCR-friendly).",
+    )
+    parser.add_argument(
         "--chain",
         type=str,
         default=None,
         help="Override seller/chain (else from parent folder name).",
+    )
+    parser.add_argument(
+        "--ocr",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="OCR image-only pages when native text is thin (default: true).",
     )
     parser.add_argument(
         "--ingest",
@@ -86,9 +100,28 @@ def run_brochures_cli(argv: list[str] | None = None) -> int:
                     chain=args.chain,
                     ingest=args.ingest,
                     embed=args.embed,
-                    move_processed=args.move_processed,
+                    move_processed=args.move_processed and not args.from_processed,
+                    use_ocr=args.ocr,
                 )
             ]
+        elif args.from_processed:
+            pdfs = discover_processed_pdfs()
+            if not pdfs:
+                payload = {
+                    "ok": True,
+                    "files": 0,
+                    "message": f"No PDFs under {PROCESSED_DIR}.",
+                }
+                if args.format == FORMAT_TEXT:
+                    sys.stdout.write(payload["message"] + "\n")
+                else:
+                    write_json(payload, sys.stdout, pretty=args.pretty)
+                return success_code()
+            results = process_all_processed_brochures(
+                ingest=args.ingest,
+                embed=args.embed,
+                use_ocr=args.ocr,
+            )
         else:
             raw = Path(args.raw_dir)
             pdfs = discover_raw_pdfs(raw)
@@ -109,6 +142,7 @@ def run_brochures_cli(argv: list[str] | None = None) -> int:
                 ingest=args.ingest,
                 embed=args.embed,
                 move_processed=args.move_processed,
+                use_ocr=args.ocr,
             )
 
         total_offers = sum(len(r.offers) for r in results)

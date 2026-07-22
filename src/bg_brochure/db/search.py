@@ -87,11 +87,14 @@ def search_catalog_for_list(
             filter_offers_by_query_identity,
         )
 
+        from bg_brochure.ranking.offer_quality import filter_rankable_offers
+
         item_offers = [
             offer
             for offer in raw_offers
             if product_name_matches_query(offer.product_name, item.name)
         ]
+        item_offers = filter_rankable_offers(item_offers)
         item_offers = filter_offers_by_query_identity(item_offers, item.name)
         raw_baselines = filter_credible_baselines(
             fetch_baselines_hybrid(

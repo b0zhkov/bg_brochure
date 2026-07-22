@@ -148,6 +148,75 @@ def extract_text_from_pdf(pdf_path: Path) -> tuple[list[str], list[str]]:
     return pages, errors
 
 
+def _ocr_env_int(name: str, default: int) -> int:
+    import os
+
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def extract_text_via_ocr(
+    pdf_path: Path,
+    *,
+    max_pages: int | None = None,
+    dpi: int | None = None,
+    lang: str = "bul+eng",
+) -> tuple[list[str], list[str]]:
+    """Render PDF pages and OCR with tesseract (for image-only flyers).
+
+    Heavy: keep dpi low (default 130) and cap pages via env
+    BG_BROCHURE_OCR_MAX_PAGES (default 25) / BG_BROCHURE_OCR_DPI.
+    """
+    errors: list[str] = []
+    pages_out: list[str] = []
+    max_pages = max_pages if max_pages is not None else _ocr_env_int(
+        "BG_BROCHURE_OCR_MAX_PAGES", 25
+    )
+    dpi = dpi if dpi is not None else _ocr_env_int("BG_BROCHURE_OCR_DPI", 130)
+    try:
+        import fitz  # pymupdf
+    except ImportError:
+        errors.append("pymupdf not installed (pip install pymupdf)")
+        return [], errors
+    try:
+        import pytesseract
+        from PIL import Image
+    except ImportError:
+        errors.append("pytesseract/Pillow not installed")
+        return [], errors
+
+    try:
+        doc = fitz.open(str(pdf_path))
+    except Exception as exc:
+        errors.append(f"ocr open: {exc}")
+        return [], errors
+
+    zoom = dpi / 72.0
+    matrix = fitz.Matrix(zoom, zoom)
+    limit = min(len(doc), max(1, max_pages))
+    for index in range(limit):
+        try:
+            page = doc.load_page(index)
+            pix = page.get_pixmap(matrix=matrix, alpha=False)
+            img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+            # Shrink huge pages to keep RAM/time down
+            max_side = 2000
+            if max(img.size) > max_side:
+                img.thumbnail((max_side, max_side))
+            text = pytesseract.image_to_string(img, lang=lang) or ""
+            pages_out.append(text)
+        except Exception as exc:
+            errors.append(f"ocr page {index + 1}: {exc}")
+            pages_out.append("")
+    doc.close()
+    return pages_out, errors
+
+
 def _parse_price_token(raw: str) -> float | None:
     try:
         value = float(raw.replace(",", "."))
@@ -335,8 +404,13 @@ def extract_pdf_brochure(
     *,
     chain: str | None = None,
     valid_until: str | None = None,
+    use_ocr: bool = True,
+    ocr_if_text_below: int = 80,
 ) -> BrochureExtractResult:
-    """Extract one PDF into offer hits + inbox document."""
+    """Extract one PDF into offer hits + inbox document.
+
+    Tries native text first; if thin and use_ocr=True, falls back to tesseract.
+    """
     path = pdf_path.expanduser().resolve()
     seller = resolve_seller_from_path(path, chain)
     result = BrochureExtractResult(
@@ -353,23 +427,52 @@ def extract_pdf_brochure(
 
     pages, errors = extract_text_from_pdf(path)
     result.errors.extend(errors)
+    text_chars = sum(len(p) for p in pages)
+    used_ocr = False
+
+    if use_ocr and text_chars < ocr_if_text_below:
+        ocr_pages, ocr_errors = extract_text_via_ocr(path)
+        result.errors.extend(ocr_errors)
+        if ocr_pages and sum(len(p) for p in ocr_pages) > text_chars:
+            pages = ocr_pages
+            text_chars = sum(len(p) for p in pages)
+            used_ocr = True
+
     result.pages = len(pages)
-    result.text_chars = sum(len(p) for p in pages)
+    result.text_chars = text_chars
 
     hits: list[PdfOfferHit] = []
     for page_index, text in enumerate(pages, start=1):
         hits.extend(parse_offers_from_page_text(text, page_number=page_index))
     hits = dedupe_hits(hits)
+    # OCR hits get slightly lower confidence
+    if used_ocr:
+        hits = [
+            PdfOfferHit(
+                product_name=h.product_name,
+                price_bgn=h.price_bgn,
+                list_price_bgn=h.list_price_bgn,
+                page=h.page,
+                confidence=min(h.confidence, 0.58),
+            )
+            for h in hits
+        ]
 
     if result.text_chars < 40 and not hits:
         result.note = (
-            "Little or no extractable text — likely a scanned/image PDF. "
-            "Use OCR later or admin paste (цени:)."
+            "Little or no extractable text — OCR also failed or is disabled. "
+            "Install tesseract-ocr[-bul] or use admin paste (цени:)."
         )
     elif not hits:
-        result.note = "Text found but no product/price pairs matched heuristics."
+        result.note = (
+            f"Text found ({'OCR' if used_ocr else 'native'}) but no "
+            "product/price pairs matched heuristics."
+        )
     else:
-        result.note = f"parsed {len(hits)} candidate offers from {result.pages} pages"
+        mode = "OCR" if used_ocr else "text"
+        result.note = (
+            f"parsed {len(hits)} candidate offers from {result.pages} pages ({mode})"
+        )
 
     document = hits_to_inbox_document(
         hits,
@@ -380,6 +483,12 @@ def extract_pdf_brochure(
         text_chars=result.text_chars,
         note=result.note,
     )
+    # Tag OCR source for ops
+    if used_ocr:
+        document["meta"]["ocr"] = True
+        for offer in document["offers"]:
+            offer["source"] = "brochure_pdf_ocr"
+            offer["confidence"] = min(float(offer.get("confidence") or 0.5), 0.58)
     result.offers = list(document["offers"])
     result.document = document
     return result
@@ -442,10 +551,11 @@ def process_brochure_pdf(
     embed: bool = True,
     move_processed: bool = True,
     min_offers_to_ingest: int = 1,
+    use_ocr: bool = True,
 ) -> BrochureExtractResult:
     """Extract one PDF, write JSON, optionally ingest + move."""
     result = extract_pdf_brochure(
-        pdf_path, chain=chain, valid_until=valid_until
+        pdf_path, chain=chain, valid_until=valid_until, use_ocr=use_ocr
     )
     if result.document:
         write_extracted_json(result)
@@ -490,6 +600,7 @@ def process_all_raw_brochures(
     ingest: bool = False,
     embed: bool = True,
     move_processed: bool = True,
+    use_ocr: bool = True,
 ) -> list[BrochureExtractResult]:
     """Batch process every PDF under raw/."""
     results: list[BrochureExtractResult] = []
@@ -501,6 +612,40 @@ def process_all_raw_brochures(
                 ingest=ingest,
                 embed=embed,
                 move_processed=move_processed,
+                use_ocr=use_ocr,
+            )
+        )
+    return results
+
+
+def discover_processed_pdfs(processed_dir: Path | None = None) -> list[Path]:
+    """PDFs already archived under processed/ (for OCR reprocess)."""
+    root = processed_dir or PROCESSED_DIR
+    if not root.is_dir():
+        return []
+    return sorted(root.rglob("*.pdf"))
+
+
+def process_all_processed_brochures(
+    *,
+    processed_dir: Path | None = None,
+    chain: str | None = None,
+    ingest: bool = True,
+    embed: bool = True,
+    use_ocr: bool = True,
+) -> list[BrochureExtractResult]:
+    """Re-extract archived PDFs (typically with OCR); do not re-move files."""
+    results: list[BrochureExtractResult] = []
+    for pdf in discover_processed_pdfs(processed_dir):
+        # Only reprocess chains that usually need OCR if chain filter unset
+        results.append(
+            process_brochure_pdf(
+                pdf,
+                chain=chain,
+                ingest=ingest,
+                embed=embed,
+                move_processed=False,
+                use_ocr=use_ocr,
             )
         )
     return results
