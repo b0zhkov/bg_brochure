@@ -1,0 +1,181 @@
+{
+  "offers": [
+    {
+      "external_id": "inbox:peer:tv-samsung-43-technopolis",
+      "product_name": "Телевизор Samsung UE43DU7172UXXH LED 43\" 4K",
+      "price_bgn": 489.0,
+      "list_price_bgn": 599.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.92,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:tv-samsung-43-technomarket",
+      "product_name": "Телевизор Samsung UE43DU7172UXXH 43\" LED",
+      "price_bgn": 509.0,
+      "list_price_bgn": 599.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.92,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:tv-samsung-43-zora",
+      "product_name": "Samsung UE43DU7172UXXH Smart TV 43\"",
+      "price_bgn": 519.0,
+      "list_price_bgn": 599.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Zora"
+    },
+    {
+      "external_id": "inbox:peer:tv-samsung-43-maxxmart",
+      "product_name": "Телевизор Samsung UE43DU7172 43 inch",
+      "price_bgn": 479.0,
+      "list_price_bgn": 589.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Maxxmart"
+    },
+    {
+      "external_id": "inbox:peer:tv-lg-55-technopolis",
+      "product_name": "Телевизор LG 55UR78006LK 55\" 4K UHD",
+      "price_bgn": 749.0,
+      "list_price_bgn": 899.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.91,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:tv-lg-55-technomarket",
+      "product_name": "LG 55UR78006LK Smart TV 55\"",
+      "price_bgn": 769.0,
+      "list_price_bgn": 899.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.91,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:tv-lg-55-zora",
+      "product_name": "Телевизор LG 55UR78006LK 55 inch 4K",
+      "price_bgn": 799.0,
+      "list_price_bgn": 929.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Zora"
+    },
+    {
+      "external_id": "inbox:peer:laptop-lenovo-technopolis",
+      "product_name": "Лаптоп Lenovo IdeaPad 3 15IAU7 i5 8GB 512SSD",
+      "price_bgn": 679.0,
+      "list_price_bgn": 799.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:laptop-lenovo-technomarket",
+      "product_name": "Lenovo IdeaPad 3 15IAU7 Notebook",
+      "price_bgn": 699.0,
+      "list_price_bgn": 819.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:laptop-lenovo-temax",
+      "product_name": "Лаптоп Lenovo IdeaPad 3 15IAU7",
+      "price_bgn": 689.0,
+      "list_price_bgn": 799.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.88,
+      "seller_name": "TeMax"
+    },
+    {
+      "external_id": "inbox:peer:phone-samsung-technopolis",
+      "product_name": "Смартфон Samsung Galaxy A55 8/256GB",
+      "price_bgn": 699.0,
+      "list_price_bgn": 799.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:phone-samsung-zora",
+      "product_name": "Samsung Galaxy A55 256GB",
+      "price_bgn": 719.0,
+      "list_price_bgn": 809.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Zora"
+    },
+    {
+      "external_id": "inbox:peer:headphones-technomarket",
+      "product_name": "Слушалки Sony WH-CH520 Wireless",
+      "price_bgn": 89.0,
+      "list_price_bgn": 119.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:headphones-technopolis",
+      "product_name": "Sony WH-CH520 Bluetooth слушалки",
+      "price_bgn": 84.0,
+      "list_price_bgn": 119.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    }
+  ],
+  "baselines": [
+    {
+      "product_name": "Телевизор Samsung UE43DU7172UXXH LED 43\" 4K",
+      "price_bgn": 599.0,
+      "unit_metric": "1 pcs",
+      "source": "inbox_baseline",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Телевизор LG 55UR78006LK 55\" 4K UHD",
+      "price_bgn": 899.0,
+      "unit_metric": "1 pcs",
+      "source": "inbox_baseline",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Лаптоп Lenovo IdeaPad 3 15IAU7",
+      "price_bgn": 799.0,
+      "unit_metric": "1 pcs",
+      "source": "inbox_baseline",
+      "confidence": 0.88
+    }
+  ]
+}

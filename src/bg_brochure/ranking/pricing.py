@@ -111,32 +111,16 @@ def drop_median_deep_discount_outliers(
     return kept if kept else offers
 
 
-_MODEL_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9/\-]{3,}", re.UNICODE)
-# Not product models: resolutions, pure sizes, pure numbers
-_NOT_MODEL_TOKEN = re.compile(
-    r"^(\d+x\d+|\d+(cm|mm|inch|hz|w|v|mah)?|\d+/\d+)$",
-    re.IGNORECASE,
-)
-
-
 def extract_model_tokens(product_name: str) -> set[str]:
-    """Alphanumeric model-ish tokens (QE65…, 32PHS6050/12, UE43DU7172…).
+    """Alphanumeric model-ish tokens (QE65…, UE43DU7172…).
 
-    Ignores resolution (1366x768) and pure size numbers so unrelated TVs
-    do not look like the same model.
+    Delegates to product_identity (single source of truth).
     """
-    tokens: set[str] = set()
-    for match in _MODEL_TOKEN.finditer(product_name or ""):
-        token = match.group(0).casefold().strip("/-")
-        if len(token) < 4:
-            continue
-        if _NOT_MODEL_TOKEN.match(token):
-            continue
-        # Model codes almost always mix letters and digits
-        if not re.search(r"[a-z]", token) or not re.search(r"\d", token):
-            continue
-        tokens.add(token)
-    return tokens
+    from bg_brochure.ranking.product_identity import (
+        extract_model_tokens as _extract,
+    )
+
+    return _extract(product_name)
 
 
 def baseline_aligns_with_offer(
@@ -260,6 +244,10 @@ def select_best_offer_for_item(
         )
         and offer_matches_item_filters(item, offer)
     ]
+    # Same-product identity: if shopper named a model/SKU, keep only that cohort
+    from bg_brochure.ranking.product_identity import filter_offers_by_query_identity
+
+    matching_offers = filter_offers_by_query_identity(matching_offers, item.name)
     matching_offers = prefer_named_product_offers(matching_offers, item.name)
     matching_offers = drop_median_deep_discount_outliers(
         matching_offers, query=item.name

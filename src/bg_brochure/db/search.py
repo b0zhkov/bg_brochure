@@ -82,11 +82,17 @@ def search_catalog_for_list(
             )
         )
         # Drop SQL substring false friends early (кисело for «мляко», cheese, …)
+        # and enforce model/SKU identity when the query is specific.
+        from bg_brochure.ranking.product_identity import (
+            filter_offers_by_query_identity,
+        )
+
         item_offers = [
             offer
             for offer in raw_offers
             if product_name_matches_query(offer.product_name, item.name)
         ]
+        item_offers = filter_offers_by_query_identity(item_offers, item.name)
         raw_baselines = filter_credible_baselines(
             fetch_baselines_hybrid(
                 connection=connection,

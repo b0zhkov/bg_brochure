@@ -85,5 +85,17 @@
       "must_rank": true,
       "min_matched": 1
     }
+  },
+  {
+    "id": "tv-model-sku",
+    "message": "Samsung UE43DU7172",
+    "city": "Sofia",
+    "confirmed": true,
+    "expect": {
+      "must_rank": true,
+      "min_matched": 1,
+      "has_price_hint": true,
+      "answer_regex": "UE43DU7172|Samsung"
+    }
   }
 ]
