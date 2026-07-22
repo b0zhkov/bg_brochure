@@ -109,6 +109,29 @@ def split_list_fragments(user_input: str) -> list[str]:
         text,
         flags=re.IGNORECASE,
     )
+    # Compare mode: «сравни A vs B» / «A срещу B» / «A или B»
+    compare_body = re.sub(
+        r"^\s*(сравни|сравнение|compare)\s*:?\s*",
+        "",
+        text,
+        flags=re.IGNORECASE | re.UNICODE,
+    )
+    if re.search(r"\s+(?:vs\.?|versus|срещу)\s+", compare_body, re.I):
+        parts = re.split(
+            r"\s+(?:vs\.?|versus|срещу)\s+",
+            compare_body,
+            flags=re.IGNORECASE | re.UNICODE,
+        )
+        cleaned = [p.strip(" :,-") for p in parts if p.strip(" :,-")]
+        if 2 <= len(cleaned) <= 3:
+            return cleaned
+    # «сравни A и B и C» (2–3 models) — prefer explicit compare lead-in
+    if re.match(r"^\s*(сравни|compare)\b", text, re.I):
+        body = compare_body
+        parts = re.split(r"\s+и\s+|,|;|\s+or\s+", body, flags=re.I)
+        cleaned = [p.strip(" :,-") for p in parts if p.strip(" :,-")]
+        if 2 <= len(cleaned) <= 3:
+            return cleaned
     parts = re.split(r"[,;\n]| и | & ", text)
     return [part.strip() for part in parts if part.strip()]
 
@@ -145,15 +168,59 @@ _MIN_INCH_PATTERN = re.compile(
     r"(\d{2})\s*(?:\"|''|″|inch|инч\w*)\s*(?:\+|и\s+нагоре)?)",
     re.IGNORECASE | re.UNICODE,
 )
+# Brand preference: «само Samsung», «only LG», «марка: Sony»
+_BRAND_ONLY_PATTERN = re.compile(
+    r"(?:"
+    r"(?:\bсамо\b|\bonly\b|\bjust\b|\bмарка\b|\bbrand\b)\s*:?\s*"
+    r"([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9\-]{1,20})"
+    r"|"
+    r"([A-Za-z][A-Za-z0-9\-]{1,20})\s+only\b"
+    r")",
+    re.IGNORECASE | re.UNICODE,
+)
+
+# Known brands for freer matching (also used when brand is embedded in query)
+_KNOWN_BRAND_ALIASES: dict[str, str] = {
+    "samsung": "samsung",
+    "самсунг": "samsung",
+    "lg": "lg",
+    "елджи": "lg",
+    "sony": "sony",
+    "сони": "sony",
+    "philips": "philips",
+    "филипс": "philips",
+    "hisense": "hisense",
+    "хайсенс": "hisense",
+    "tcl": "tcl",
+    "xiaomi": "xiaomi",
+    "сяоми": "xiaomi",
+    "apple": "apple",
+    "lenovo": "lenovo",
+    "леново": "lenovo",
+    "hp": "hp",
+    "dell": "dell",
+    "asus": "asus",
+    "acer": "acer",
+    "bosch": "bosch",
+    "бош": "bosch",
+    "siemens": "siemens",
+    "whirlpool": "whirlpool",
+    "beko": "beko",
+    "gorenje": "gorenje",
+    "crown": "crown",
+}
 
 
-def extract_item_filters(text: str) -> tuple[str, float | None, int | None]:
-    """Pull optional max budget / min diagonal out of free text.
+def extract_item_filters(
+    text: str,
+) -> tuple[str, float | None, int | None, str | None]:
+    """Pull optional max budget / min diagonal / brand out of free text.
 
-    Returns (cleaned_text, max_price_bgn, min_inches).
+    Returns (cleaned_text, max_price_bgn, min_inches, preferred_brand).
     """
     max_price: float | None = None
     min_inches: int | None = None
+    preferred_brand: str | None = None
     cleaned = text
 
     budget = _BUDGET_PATTERN.search(cleaned)
@@ -175,8 +242,29 @@ def extract_item_filters(text: str) -> tuple[str, float | None, int | None]:
             pass
         cleaned = (cleaned[: size.start()] + " " + cleaned[size.end() :]).strip()
 
+    brand_match = _BRAND_ONLY_PATTERN.search(cleaned)
+    if brand_match:
+        raw_brand = (brand_match.group(1) or brand_match.group(2) or "").strip()
+        preferred_brand = normalize_preferred_brand(raw_brand)
+        cleaned = (
+            cleaned[: brand_match.start()] + " " + cleaned[brand_match.end() :]
+        ).strip()
+
     cleaned = re.sub(r"\s{2,}", " ", cleaned).strip(" :,-")
-    return cleaned, max_price, min_inches
+    return cleaned, max_price, min_inches, preferred_brand
+
+
+def normalize_preferred_brand(raw: str | None) -> str | None:
+    """Canonical lowercase brand token, or None if empty/unknown filler."""
+    if not raw:
+        return None
+    token = raw.strip().casefold()
+    if len(token) < 2:
+        return None
+    # Drop common fillers mistaken for brands
+    if token in {"tv", "лаптоп", "телефон", "марката", "модела", "продукт"}:
+        return None
+    return _KNOWN_BRAND_ALIASES.get(token, token)
 
 
 def parse_fragment_to_item(fragment: str) -> dict[str, Any] | None:
@@ -204,7 +292,7 @@ def parse_fragment_to_item(fragment: str) -> dict[str, Any] | None:
     # Drop filler words often left after OCR / price questions
     # (covers gender/number agreement and typos like «най-евтния»)
     fragment = _CHEAPEST_ADJECTIVE.sub("", fragment).strip(" :,-")
-    fragment, max_price, min_inches = extract_item_filters(fragment)
+    fragment, max_price, min_inches, preferred_brand = extract_item_filters(fragment)
     if len(fragment) < 2:
         return None
     low = fragment.casefold()
@@ -255,7 +343,33 @@ def parse_fragment_to_item(fragment: str) -> dict[str, Any] | None:
         item["max_price_bgn"] = max_price
     if min_inches is not None:
         item["min_inches"] = min_inches
+    if preferred_brand is not None:
+        item["preferred_brand"] = preferred_brand
+    # If brand still sits inside the product name (Samsung телевизор), keep it
+    # in the name for search, but also set preferred_brand for hard filter.
+    if preferred_brand is None and item.get("name"):
+        inferred = infer_brand_from_name(str(item["name"]))
+        if inferred:
+            item["preferred_brand"] = inferred
     return item
+
+
+def infer_brand_from_name(name: str) -> str | None:
+    """If product name starts with / contains a known brand as a filter intent.
+
+    Only sets preferred_brand when brand is an explicit leading token
+    (e.g. «Samsung телевизор»), not when it is a model-like mid-string only.
+    """
+    tokens = normalize_product_name_tokens(name)
+    if not tokens:
+        return None
+    first = tokens[0]
+    return _KNOWN_BRAND_ALIASES.get(first)
+
+
+def normalize_product_name_tokens(name: str) -> list[str]:
+    """Whitespace-split casefolded tokens for brand detection."""
+    return [t for t in re.split(r"\s+", name.casefold().strip()) if t]
 
 
 # Product-name hints that are almost always sold/counted as pieces

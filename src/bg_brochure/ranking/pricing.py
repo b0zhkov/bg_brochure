@@ -51,12 +51,18 @@ def _matches_item_filters(
     product_name: str,
     price_bgn: float,
 ) -> bool:
-    """Apply optional budget / size constraints from the shopping item."""
+    """Apply optional budget / size / brand constraints from the shopping item."""
     if item.max_price_bgn is not None and price_bgn > item.max_price_bgn + 1e-9:
         return False
     if item.min_inches is not None:
         inches = detect_tv_inches(product_name)
         if inches is None or inches < item.min_inches:
+            return False
+    preferred = getattr(item, "preferred_brand", None)
+    if preferred:
+        low = product_name.casefold()
+        brand = preferred.casefold().strip()
+        if brand and brand not in low:
             return False
     return True
 

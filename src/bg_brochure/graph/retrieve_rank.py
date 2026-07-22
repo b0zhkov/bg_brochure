@@ -28,6 +28,7 @@ def dicts_to_shopping_items(raw_items: list[dict[str, Any]]) -> list[ShoppingIte
     for raw in raw_items:
         max_price = raw.get("max_price_bgn")
         min_inches = raw.get("min_inches")
+        preferred_brand = raw.get("preferred_brand")
         items.append(
             ShoppingItem(
                 name=str(raw["name"]),
@@ -35,6 +36,7 @@ def dicts_to_shopping_items(raw_items: list[dict[str, Any]]) -> list[ShoppingIte
                 preferred_unit=raw.get("preferred_unit"),
                 max_price_bgn=float(max_price) if max_price is not None else None,
                 min_inches=int(min_inches) if min_inches is not None else None,
+                preferred_brand=str(preferred_brand) if preferred_brand else None,
             )
         )
     return items
@@ -46,7 +48,12 @@ def node_retrieve_and_rank(state: ShoppingGraphState) -> dict:
     raw_list = state.get("shopping_list") or []
     if not raw_list:
         errors.append("Empty shopping list; cannot retrieve.")
-        return {"errors": errors, "ranking": None, "split_result": None}
+        return {
+            "errors": errors,
+            "ranking": None,
+            "split_result": None,
+            "compare_result": None,
+        }
 
     shopping_list = dicts_to_shopping_items(raw_list)
     city = state.get("city")
@@ -67,6 +74,21 @@ def node_retrieve_and_rank(state: ShoppingGraphState) -> dict:
             )
             # Drop chains that do not operate in the shopper's city
             city_offers = filter_offers_for_city(catalog.offers, city)
+            compare_dict = None
+            if mode == "compare":
+                from bg_brochure.ranking.compare import (
+                    compare_products,
+                    compare_result_to_dict,
+                )
+
+                compare_dict = compare_result_to_dict(
+                    compare_products(
+                        shopping_list=shopping_list,
+                        offers=city_offers,
+                        baselines=catalog.baselines,
+                    )
+                )
+
             ranking = rank_stores(
                 shopping_list=shopping_list,
                 offers=city_offers,
@@ -116,6 +138,7 @@ def node_retrieve_and_rank(state: ShoppingGraphState) -> dict:
         return {
             "ranking": ranking_dict,
             "split_result": split_dict,
+            "compare_result": compare_dict,
             "unmatched_names": list(catalog.unmatched_names),
             "errors": errors,
         }
@@ -124,6 +147,7 @@ def node_retrieve_and_rank(state: ShoppingGraphState) -> dict:
         return {
             "ranking": None,
             "split_result": None,
+            "compare_result": None,
             "errors": errors,
         }
 

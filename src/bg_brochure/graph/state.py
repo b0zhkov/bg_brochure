@@ -16,6 +16,7 @@ class ShoppingGraphState(TypedDict, total=False):
     unmatched_names: list[str]
     ranking: dict[str, Any] | None
     split_result: dict[str, Any] | None
+    compare_result: dict[str, Any] | None
     lat: float | None
     lon: float | None
     radius_km: float

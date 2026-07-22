@@ -702,11 +702,48 @@ def format_split_answer(split_result: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+def format_compare_answer(compare_result: dict[str, Any] | None) -> str:
+    """Side-by-side product compare (2–3 models) — EUR-first."""
+    if not compare_result:
+        return "Няма сравнение за тези модели."
+    lines = ["Сравнение:"]
+    for index, col in enumerate(compare_result.get("columns") or [], start=1):
+        query = col.get("query") or f"#{index}"
+        if col.get("unmatched") or col.get("best_price_bgn") is None:
+            lines.append(f"\n{index}. «{query}» — няма оферта в каталога.")
+            continue
+        price = format_money_eur(float(col["best_price_bgn"]))
+        store = col.get("best_store") or "?"
+        product = col.get("best_product_name") or query
+        lines.append(f"\n{index}. **{query}**")
+        lines.append(f"   Най-евтино: {price} в {store}")
+        lines.append(f"   {product}")
+        # Top alternative stores
+        alts = (col.get("store_prices") or [])[1:3]
+        for alt in alts:
+            lines.append(
+                f"   · {alt.get('store_brand')}: "
+                f"{format_money_eur(float(alt.get('price_bgn') or 0))}"
+            )
+    summary = compare_result.get("summary")
+    if summary:
+        lines.append("")
+        lines.append(summary)
+    lines.append("")
+    lines.append(
+        "ℹ️ Сравнението е по най-евтина налична оферта за всеки модел; "
+        "провери в магазина преди покупка."
+    )
+    return "\n".join(lines)
+
+
 def node_format_answer(state: ShoppingGraphState) -> dict:
-    """LangGraph node: produce final_answer from ranking/split."""
+    """LangGraph node: produce final_answer from ranking/split/compare."""
     errors = list(state.get("errors") or [])
     mode = state.get("mode") or "single"
-    if mode == "split" and state.get("split_result"):
+    if mode == "compare" and state.get("compare_result"):
+        body = format_compare_answer(state.get("compare_result"))
+    elif mode == "split" and state.get("split_result"):
         body = format_split_answer(state.get("split_result"))
     else:
         body = format_ranking_answer(state.get("ranking"))

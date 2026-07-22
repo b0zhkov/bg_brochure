@@ -97,5 +97,27 @@
       "has_price_hint": true,
       "answer_regex": "UE43DU7172|Samsung"
     }
+  },
+  {
+    "id": "brand-only-samsung-tv",
+    "message": "телевизор само Samsung",
+    "city": "Sofia",
+    "confirmed": true,
+    "expect": {
+      "must_rank": true,
+      "min_matched": 1,
+      "answer_regex": "Samsung|samsung"
+    }
+  },
+  {
+    "id": "compare-two-tvs",
+    "message": "сравни Samsung UE43DU7172 vs LG 55UR78006",
+    "city": "Sofia",
+    "confirmed": true,
+    "mode": "compare",
+    "expect": {
+      "stage": "compare",
+      "answer_regex": "Сравнение|сравн"
+    }
   }
 ]

@@ -25,3 +25,4 @@ class ShoppingItem:
     preferred_unit: str | None = None
     max_price_bgn: float | None = None
     min_inches: int | None = None
+    preferred_brand: str | None = None

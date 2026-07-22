@@ -112,22 +112,30 @@ def build_ui_hints(state: ShoppingGraphState) -> dict[str, Any]:
     has_location = state.get("lat") is not None and state.get("lon") is not None
     ranking = state.get("ranking")
     split_result = state.get("split_result")
+    compare_result = state.get("compare_result")
     mode = state.get("mode") or "single"
     final_answer = state.get("final_answer") or state.get("pending_message") or ""
+    is_compare = mode == "compare" or bool(compare_result)
 
     stage = "answer"
     buttons: list[dict[str, Any]] = []
     text = final_answer
 
     # Multi-item: confirm list before city/rank (clearer Telegram UX)
-    if needs_confirmation and shopping_list and not is_simple_single_item(shopping_list):
+    # Compare mode skips confirm (handled in build.py auto-confirm)
+    if (
+        needs_confirmation
+        and shopping_list
+        and not is_simple_single_item(shopping_list)
+        and not is_compare
+    ):
         stage = "confirm"
         buttons = confirm_buttons()
         text = format_list_preview_bg(shopping_list)
         if needs_city:
             text = f"{text}\n\n{CITY_ASK_TEXT_BG}"
             buttons = buttons + city_chip_buttons()
-    elif needs_city and not ranking and not split_result:
+    elif needs_city and not ranking and not split_result and not compare_result:
         # Single-product price Qs: city chips when geo context missing
         stage = "ask_city"
         buttons = city_chip_buttons()
@@ -136,12 +144,12 @@ def build_ui_hints(state: ShoppingGraphState) -> dict[str, Any]:
             text = f"Търся най-добрата цена за **{name}**.\n\n{CITY_ASK_TEXT_BG}"
         else:
             text = CITY_ASK_TEXT_BG
-    elif needs_confirmation and shopping_list:
+    elif needs_confirmation and shopping_list and not is_compare:
         stage = "confirm"
         buttons = confirm_buttons()
         text = format_list_preview_bg(shopping_list)
-    elif ranking or split_result:
-        stage = "ranked"
+    elif ranking or split_result or compare_result:
+        stage = "ranked" if not is_compare else "compare"
         buttons = post_rank_buttons(has_location=has_location)
         if not has_location and mode in {"split", "geo"}:
             text = f"{final_answer}\n\n{LOCATION_HINT_BG}"

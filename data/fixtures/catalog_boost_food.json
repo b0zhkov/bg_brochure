@@ -1,0 +1,261 @@
+{
+  "offers": [
+    {
+      "external_id": "inbox:boost:milk-lidl-2",
+      "product_name": "Pilos Прясно мляко 1.5% 1 л",
+      "price_bgn": 1.99,
+      "list_price_bgn": 2.39,
+      "unit_metric": "1 l",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.92,
+      "seller_name": "Lidl"
+    },
+    {
+      "external_id": "inbox:boost:milk-kaufland",
+      "product_name": "K-Classic Прясно мляко 3% 1 л",
+      "price_bgn": 2.09,
+      "list_price_bgn": 2.49,
+      "unit_metric": "1 l",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.92,
+      "seller_name": "Kaufland"
+    },
+    {
+      "external_id": "inbox:boost:milk-billa",
+      "product_name": "BILLA Прясно мляко 3.6% 1 л",
+      "price_bgn": 2.15,
+      "list_price_bgn": 2.55,
+      "unit_metric": "1 l",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Billa"
+    },
+    {
+      "external_id": "inbox:boost:milk-fantastico",
+      "product_name": "Нашето мляко 3% 1 л",
+      "price_bgn": 2.29,
+      "list_price_bgn": 2.69,
+      "unit_metric": "1 l",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Fantastico"
+    },
+    {
+      "external_id": "inbox:boost:eggs-lidl",
+      "product_name": "Яйца размер M 10 бр",
+      "price_bgn": 3.49,
+      "list_price_bgn": 4.19,
+      "unit_metric": "pack of 10",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.92,
+      "seller_name": "Lidl"
+    },
+    {
+      "external_id": "inbox:boost:eggs-kaufland",
+      "product_name": "K-Classic Яйца M 10 бр",
+      "price_bgn": 3.59,
+      "list_price_bgn": 4.29,
+      "unit_metric": "pack of 10",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.92,
+      "seller_name": "Kaufland"
+    },
+    {
+      "external_id": "inbox:boost:eggs-billa",
+      "product_name": "BILLA Яйца L 10 бр",
+      "price_bgn": 3.79,
+      "list_price_bgn": 4.49,
+      "unit_metric": "pack of 10",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Billa"
+    },
+    {
+      "external_id": "inbox:boost:rice-lidl",
+      "product_name": "Ориз дългозърнест 1 кг",
+      "price_bgn": 2.29,
+      "list_price_bgn": 2.79,
+      "unit_metric": "1 kg",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Lidl"
+    },
+    {
+      "external_id": "inbox:boost:rice-kaufland",
+      "product_name": "K-Classic Ориз 1 кг",
+      "price_bgn": 2.39,
+      "list_price_bgn": 2.89,
+      "unit_metric": "1 kg",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Kaufland"
+    },
+    {
+      "external_id": "inbox:boost:oil-lidl",
+      "product_name": "Слънчогледово олио 1 л",
+      "price_bgn": 3.49,
+      "list_price_bgn": 4.29,
+      "unit_metric": "1 l",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Lidl"
+    },
+    {
+      "external_id": "inbox:boost:oil-billa",
+      "product_name": "BILLA Олио слънчогледово 1 л",
+      "price_bgn": 3.69,
+      "list_price_bgn": 4.49,
+      "unit_metric": "1 l",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Billa"
+    },
+    {
+      "external_id": "inbox:boost:bread-lidl",
+      "product_name": "Хляб типов 500 г",
+      "price_bgn": 1.09,
+      "list_price_bgn": 1.39,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Lidl"
+    },
+    {
+      "external_id": "inbox:boost:bread-kaufland",
+      "product_name": "K-Classic Хляб 500 г",
+      "price_bgn": 1.15,
+      "list_price_bgn": 1.45,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Kaufland"
+    },
+    {
+      "external_id": "inbox:boost:cheese-lidl",
+      "product_name": "Сирене краве 400 г",
+      "price_bgn": 5.49,
+      "list_price_bgn": 6.49,
+      "unit_metric": "400 g",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.88,
+      "seller_name": "Lidl"
+    },
+    {
+      "external_id": "inbox:boost:yogurt-lidl",
+      "product_name": "Кисело мляко 2% 400 г",
+      "price_bgn": 0.89,
+      "list_price_bgn": 1.19,
+      "unit_metric": "400 g",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Lidl"
+    },
+    {
+      "external_id": "inbox:boost:flour-kaufland",
+      "product_name": "Брашно тип 500 1 кг",
+      "price_bgn": 1.29,
+      "list_price_bgn": 1.59,
+      "unit_metric": "1 kg",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Kaufland"
+    },
+    {
+      "external_id": "inbox:boost:sugar-billa",
+      "product_name": "Захар кристална 1 кг",
+      "price_bgn": 1.79,
+      "list_price_bgn": 2.19,
+      "unit_metric": "1 kg",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Billa"
+    },
+    {
+      "external_id": "inbox:boost:chicken-kaufland",
+      "product_name": "Пилешко филе 1 кг",
+      "price_bgn": 11.99,
+      "list_price_bgn": 14.99,
+      "unit_metric": "1 kg",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.88,
+      "seller_name": "Kaufland"
+    },
+    {
+      "external_id": "inbox:boost:mince-lidl",
+      "product_name": "Кайма смес 500 г",
+      "price_bgn": 4.99,
+      "list_price_bgn": 5.99,
+      "unit_metric": "500 g",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.88,
+      "seller_name": "Lidl"
+    },
+    {
+      "external_id": "inbox:boost:water-tmarket",
+      "product_name": "Минерална вода 1.5 л",
+      "price_bgn": 0.69,
+      "list_price_bgn": 0.89,
+      "unit_metric": "1.5 l",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "T-Market"
+    }
+  ],
+  "baselines": [
+    {
+      "product_name": "мляко",
+      "price_bgn": 2.49,
+      "unit_metric": "1 l",
+      "source": "inbox_baseline",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "яйца",
+      "price_bgn": 4.29,
+      "unit_metric": "pack of 10",
+      "source": "inbox_baseline",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "ориз",
+      "price_bgn": 2.89,
+      "unit_metric": "1 kg",
+      "source": "inbox_baseline",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "олио",
+      "price_bgn": 4.49,
+      "unit_metric": "1 l",
+      "source": "inbox_baseline",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "хляб",
+      "price_bgn": 1.45,
+      "unit_metric": "1 pcs",
+      "source": "inbox_baseline",
+      "confidence": 0.9
+    }
+  ]
+}

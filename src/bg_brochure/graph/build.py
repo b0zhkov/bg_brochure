@@ -74,13 +74,20 @@ def run_shopping_graph(
 
     # Pre-normalize for auto-confirm decision when list not pre-supplied
     if auto_confirm_simple and not confirmed:
+        from bg_brochure.graph.classify import classify_mode
         from bg_brochure.graph.normalize_list import normalize_shopping_list
 
         preview = shopping_list or normalize_shopping_list(user_input)
-        if is_simple_single_item(preview):
+        mode_guess = mode or classify_mode(user_input)
+        # Compare (2–3 models) and simple single-item skip confirm
+        if is_simple_single_item(preview) or (
+            mode_guess == "compare" and 2 <= len(preview) <= 3
+        ):
             initial["confirmed"] = True
             if shopping_list is None:
                 initial["shopping_list"] = preview
+            if mode is None and mode_guess == "compare":
+                initial["mode"] = "compare"
 
     # City gate: do not invent a city; surface chips and skip rank
     if require_city and not city and (lat is None or lon is None):

@@ -153,6 +153,336 @@
       "source": "inbox_json",
       "confidence": 0.9,
       "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:tv-samsung-55-tp",
+      "product_name": "Телевизор Samsung UE55DU7172UXXH 55\" 4K",
+      "price_bgn": 699,
+      "list_price_bgn": 849,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:tv-samsung-55-tm",
+      "product_name": "Samsung UE55DU7172UXXH Smart TV 55\"",
+      "price_bgn": 719,
+      "list_price_bgn": 849,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:tv-samsung-55-zora",
+      "product_name": "Samsung UE55DU7172 55 inch LED",
+      "price_bgn": 739,
+      "list_price_bgn": 869,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Zora"
+    },
+    {
+      "external_id": "inbox:peer:tv-hisense-43-tp",
+      "product_name": "Телевизор Hisense 43A6N 43\" 4K",
+      "price_bgn": 429,
+      "list_price_bgn": 519,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:tv-hisense-43-tm",
+      "product_name": "Hisense 43A6N Smart TV 43\"",
+      "price_bgn": 439,
+      "list_price_bgn": 529,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:tv-hisense-43-maxx",
+      "product_name": "Hisense 43A6N 43 inch",
+      "price_bgn": 419,
+      "list_price_bgn": 509,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Maxxmart"
+    },
+    {
+      "external_id": "inbox:peer:tv-tcl-50-tp",
+      "product_name": "Телевизор TCL 50V6B 50\" 4K",
+      "price_bgn": 499,
+      "list_price_bgn": 599,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:tv-tcl-50-zora",
+      "product_name": "TCL 50V6B LED TV 50\"",
+      "price_bgn": 519,
+      "list_price_bgn": 619,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Zora"
+    },
+    {
+      "external_id": "inbox:peer:laptop-hp-tp",
+      "product_name": "Лаптоп HP 15s-fq5046ne i5 8/512",
+      "price_bgn": 749,
+      "list_price_bgn": 899,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:laptop-hp-tm",
+      "product_name": "HP 15s-fq5046ne Notebook",
+      "price_bgn": 769,
+      "list_price_bgn": 919,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:laptop-asus-tp",
+      "product_name": "Лаптоп ASUS Vivobook 15 X1504",
+      "price_bgn": 699,
+      "list_price_bgn": 849,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:laptop-asus-temax",
+      "product_name": "ASUS Vivobook 15 X1504ZA",
+      "price_bgn": 689,
+      "list_price_bgn": 839,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "TeMax"
+    },
+    {
+      "external_id": "inbox:peer:phone-xiaomi-tp",
+      "product_name": "Смартфон Xiaomi Redmi Note 13 8/256",
+      "price_bgn": 399,
+      "list_price_bgn": 479,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:phone-xiaomi-zora",
+      "product_name": "Xiaomi Redmi Note 13 256GB",
+      "price_bgn": 409,
+      "list_price_bgn": 489,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Zora"
+    },
+    {
+      "external_id": "inbox:peer:phone-iphone-tp",
+      "product_name": "iPhone 13 128GB",
+      "price_bgn": 999,
+      "list_price_bgn": 1199,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:phone-iphone-tm",
+      "product_name": "Apple iPhone 13 128GB",
+      "price_bgn": 1019,
+      "list_price_bgn": 1219,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:washer-bosch-tp",
+      "product_name": "Пералня Bosch WAN24168BY 7 кг",
+      "price_bgn": 899,
+      "list_price_bgn": 1099,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:washer-bosch-tm",
+      "product_name": "Bosch WAN24168BY Washing Machine",
+      "price_bgn": 919,
+      "list_price_bgn": 1119,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:fridge-lg-tp",
+      "product_name": "Хладилник LG GBB62PZGFN NoFrost",
+      "price_bgn": 1299,
+      "list_price_bgn": 1499,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:fridge-lg-zora",
+      "product_name": "LG GBB62PZGFN Fridge Freezer",
+      "price_bgn": 1319,
+      "list_price_bgn": 1519,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Zora"
+    },
+    {
+      "external_id": "inbox:peer:ac-tp",
+      "product_name": "Климатик Gree Lomo Nordic 12000 BTU",
+      "price_bgn": 899,
+      "list_price_bgn": 1099,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:ac-tm",
+      "product_name": "Gree Lomo Nordic 12k BTU",
+      "price_bgn": 919,
+      "list_price_bgn": 1119,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:vac-tp",
+      "product_name": "Прахосмукачка Xiaomi Robot Vacuum S10",
+      "price_bgn": 399,
+      "list_price_bgn": 499,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:vac-temax",
+      "product_name": "Xiaomi Robot Vacuum S10",
+      "price_bgn": 389,
+      "list_price_bgn": 489,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "TeMax"
+    },
+    {
+      "external_id": "inbox:peer:monitor-tp",
+      "product_name": "Монитор Samsung Odyssey G5 27\"",
+      "price_bgn": 349,
+      "list_price_bgn": 429,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:monitor-tm",
+      "product_name": "Samsung Odyssey G5 27 inch",
+      "price_bgn": 359,
+      "list_price_bgn": 439,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:peer:ps5-tp",
+      "product_name": "PlayStation 5 Slim Disc",
+      "price_bgn": 1099,
+      "list_price_bgn": 1299,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:ps5-zora",
+      "product_name": "Sony PlayStation 5 Slim",
+      "price_bgn": 1119,
+      "list_price_bgn": 1319,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Zora"
+    },
+    {
+      "external_id": "inbox:peer:earbuds-tp",
+      "product_name": "Слушалки Samsung Galaxy Buds FE",
+      "price_bgn": 129,
+      "list_price_bgn": 169,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:peer:earbuds-tm",
+      "product_name": "Samsung Galaxy Buds FE Wireless",
+      "price_bgn": 135,
+      "list_price_bgn": 175,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
     }
   ],
   "baselines": [
@@ -173,6 +503,27 @@
     {
       "product_name": "Лаптоп Lenovo IdeaPad 3 15IAU7",
       "price_bgn": 799.0,
+      "unit_metric": "1 pcs",
+      "source": "inbox_baseline",
+      "confidence": 0.88
+    },
+    {
+      "product_name": "Телевизор Samsung UE55DU7172UXXH 55\" 4K",
+      "price_bgn": 849,
+      "unit_metric": "1 pcs",
+      "source": "inbox_baseline",
+      "confidence": 0.88
+    },
+    {
+      "product_name": "Лаптоп HP 15s-fq5046ne i5 8/512",
+      "price_bgn": 899,
+      "unit_metric": "1 pcs",
+      "source": "inbox_baseline",
+      "confidence": 0.88
+    },
+    {
+      "product_name": "iPhone 13 128GB",
+      "price_bgn": 1199,
       "unit_metric": "1 pcs",
       "source": "inbox_baseline",
       "confidence": 0.88

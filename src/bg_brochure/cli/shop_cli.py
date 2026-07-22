@@ -823,6 +823,13 @@ def run_shop_cli(argv: list[str] | None = None) -> int:
 
             confirmed = bool(cb.get("confirmed"))
             mode = cb.get("mode")
+            # Compare mode: rank immediately (2–3 models side-by-side)
+            if not mode and user_input:
+                from bg_brochure.graph.classify import classify_mode
+
+                if classify_mode(user_input) == "compare":
+                    mode = "compare"
+                    confirmed = True
 
             state = run_shopping_graph(
                 user_input=user_input,
@@ -853,6 +860,7 @@ def run_shop_cli(argv: list[str] | None = None) -> int:
                 "shopping_list": state.get("shopping_list") or [],
                 "ranking": state.get("ranking"),
                 "split_result": state.get("split_result"),
+                "compare_result": state.get("compare_result"),
                 "unmatched_names": state.get("unmatched_names") or [],
                 "final_answer": state.get("final_answer") or "",
                 "pending_message": state.get("pending_message") or "",
