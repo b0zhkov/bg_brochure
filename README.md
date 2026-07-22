@@ -89,7 +89,9 @@ curl http://127.0.0.1:8765/health
 # clients auto-use BG_BROCHURE_EMBED_URL=http://127.0.0.1:8765 when healthy
 ```
 
-Telegram primary CLI: `bg-brochure-shop --message "…"` (city chips + confirm + rank).
+Telegram primary CLI: `bg-brochure-shop --user-id <peer> --message "…"` (city chips + confirm + rank).
+
+**Multi-user (v0.2+):** always pass `--user-id` (Telegram chat/sender id). Sessions and cities are isolated under `~/.openclaw/workspace/memory/grocery-sessions/` and `grocery-profiles/`. The OpenClaw `grocery-shop-guard` plugin injects `--user-id` automatically.
 
 On the Ollama host:
 
