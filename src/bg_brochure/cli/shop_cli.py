@@ -445,6 +445,66 @@ def run_shop_cli(argv: list[str] | None = None) -> int:
             elif callback and session.get("shopping_list"):
                 shopping_list = session.get("shopping_list")
 
+            # Admin price paste (operator only) → inbox + ingest
+            if message:
+                from bg_brochure.catalog.admin_prices import (
+                    is_admin_price_message,
+                    is_admin_user,
+                    write_admin_price_pack,
+                )
+
+                if is_admin_price_message(message) and is_admin_user(peer_id):
+                    pack = write_admin_price_pack(
+                        message,
+                        ingest=True,
+                        embed=True,
+                    )
+                    if pack.offers:
+                        payload = {
+                            "ok": True,
+                            "stage": "admin_prices",
+                            "final_answer": (
+                                f"Админ: записах {pack.parsed_lines} оферти "
+                                f"(upserted={pack.upserted})."
+                                + (
+                                    f"\nФайл: {pack.path}"
+                                    if pack.path
+                                    else ""
+                                )
+                            ),
+                            "user_id": peer_id,
+                            "admin_prices": {
+                                "parsed": pack.parsed_lines,
+                                "upserted": pack.upserted,
+                                "path": pack.path,
+                                "errors": pack.errors,
+                            },
+                        }
+                    else:
+                        payload = {
+                            "ok": False,
+                            "stage": "admin_prices",
+                            "final_answer": (
+                                "Админ цени: не успях да парсна редове.\n"
+                                "Формат: `цени:\\nLidl | мляко 1л | 2.19 | 2.49`"
+                            ),
+                            "user_id": peer_id,
+                            "errors": pack.errors,
+                        }
+                    op["outcome"] = "admin_prices"
+                    return emit(payload, args)
+                if is_admin_price_message(message) and not is_admin_user(peer_id):
+                    payload = {
+                        "ok": False,
+                        "stage": "admin_prices",
+                        "final_answer": (
+                            "Само оператор може да качва цени (admin)."
+                        ),
+                        "user_id": peer_id,
+                    }
+                    op["outcome"] = "admin_denied"
+                    return emit(payload, args)
+
             # Wrong-price feedback path (before ranking)
             wrong = parse_wrong_price_message(message) if message else None
             if wrong is not None:

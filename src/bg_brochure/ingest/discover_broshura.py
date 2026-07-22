@@ -169,6 +169,15 @@ def discover_product_ids(
             queries = list(BROSHURA_ELECTRONICS_SEED_QUERIES)
         else:
             queries = list(BROSHURA_GROCERY_SEED_QUERIES)
+        # Free-tier growth: unmatched shopper queries → extra search seeds
+        try:
+            from bg_brochure.catalog.seeds import load_extra_search_seeds
+
+            for extra in load_extra_search_seeds():
+                if extra not in queries:
+                    queries.append(extra)
+        except Exception:
+            pass
         for index, query in enumerate(queries):
             if len(ordered_ids) >= limit:
                 break

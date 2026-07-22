@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bg-brochure"
-version = "0.3.0"
+version = "0.3.1"
 description = "Bulgarian grocery deal ranking: unit math and single-store optimization"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -38,6 +38,8 @@ bg-brochure-embed-server = "bg_brochure.cli.embed_server_cli:main"
 bg-brochure-status = "bg_brochure.cli.status_cli:main"
 bg-brochure-feedback = "bg_brochure.cli.feedback_cli:main"
 bg-brochure-eval = "bg_brochure.cli.eval_cli:main"
+bg-brochure-seeds = "bg_brochure.cli.seeds_cli:main"
+bg-brochure-admin-prices = "bg_brochure.cli.admin_prices_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
