@@ -62,6 +62,18 @@ CALLBACK_PREFIX_RE = re.compile(
     r"^(?:callback_data:\s*)?(grocery:[^\s]+)\s*$",
     re.IGNORECASE,
 )
+# «грешна цена мляко в Lidl» / «wrong price: Samsung TV Zora»
+WRONG_PRICE_RE = re.compile(
+    r"(?is)^\s*(?:"
+    r"грешн[а-я]*\s+цен[а-я]*|"
+    r"wrong\s+price|"
+    r"цена\s+е\s+грешн[а-я]*|"
+    r"цена\s+грешн[а-я]*"
+    r")\s*[:\-]?\s*(?P<body>.+)?\s*$",
+)
+STORE_IN_RE = re.compile(
+    r"(?is)\s+(?:в|at|@)\s+(?P<store>[\w\-А-Яа-яЁё\"']+)\s*$",
+)
 
 logger = configure_logging("bg_brochure.shop")
 
@@ -284,6 +296,26 @@ def apply_callback(
     return result
 
 
+def parse_wrong_price_message(message: str) -> dict[str, str] | None:
+    """If message is a wrong-price report, return product/store fragments."""
+    text = (message or "").strip()
+    if not text:
+        return None
+    match = WRONG_PRICE_RE.match(text)
+    if not match:
+        return None
+    body = (match.group("body") or "").strip()
+    if not body:
+        # Allow bare «грешна цена» → use last session product later
+        return {"product": "", "store": ""}
+    store = ""
+    store_match = STORE_IN_RE.search(body)
+    if store_match:
+        store = store_match.group("store").strip(" .,;")
+        body = body[: store_match.start()].strip(" .,;")
+    return {"product": body, "store": store}
+
+
 def write_city_to_user_md(user_md_path: Path, city: str) -> bool:
     """Update Default city line in USER.md; return True if written."""
     if not user_md_path.is_file():
@@ -412,6 +444,63 @@ def run_shop_cli(argv: list[str] | None = None) -> int:
                     raise ValueError("--list-json must be a JSON array")
             elif callback and session.get("shopping_list"):
                 shopping_list = session.get("shopping_list")
+
+            # Wrong-price feedback path (before ranking)
+            wrong = parse_wrong_price_message(message) if message else None
+            if wrong is not None:
+                product = wrong.get("product") or ""
+                store = wrong.get("store") or None
+                if not product:
+                    # Fall back to last ranked list first item
+                    for item in session.get("shopping_list") or []:
+                        if isinstance(item, dict) and item.get("name"):
+                            product = str(item["name"])
+                            break
+                if not product:
+                    payload = {
+                        "ok": False,
+                        "stage": "feedback",
+                        "final_answer": (
+                            "За грешна цена напиши: «грешна цена <продукт> в <магазин>» "
+                            "(напр. «грешна цена мляко в Lidl»)."
+                        ),
+                        "user_id": peer_id,
+                    }
+                    op["outcome"] = "feedback_need_product"
+                    return emit(payload, args)
+                from bg_brochure.db.connection import connection_context
+                from bg_brochure.db.feedback import quarantine_wrong_price
+                from bg_brochure.db.migrate import apply_all_migrations
+
+                with connection_context() as connection:
+                    apply_all_migrations(connection)
+                    fb = quarantine_wrong_price(
+                        connection,
+                        product_query=product,
+                        store_query=store or None,
+                        user_id=peer_id,
+                        note=message,
+                    )
+                payload = {
+                    "ok": fb.quarantined > 0,
+                    "stage": "feedback",
+                    "final_answer": fb.message
+                    + (
+                        "\nБлагодаря — няма да препоръчвам тези оферти."
+                        if fb.quarantined
+                        else ""
+                    ),
+                    "user_id": peer_id,
+                    "feedback": {
+                        "quarantined": fb.quarantined,
+                        "matched_ids": list(fb.matched_ids),
+                        "product_query": fb.product_query,
+                        "store_query": fb.store_query,
+                    },
+                }
+                op["outcome"] = "feedback"
+                op["quarantined"] = fb.quarantined
+                return emit(payload, args)
 
             # City resolution: CLI > profile > session > legacy USER.md
             city = args.city

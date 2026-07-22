@@ -69,7 +69,8 @@ bg-brochure-ingest \
 status_grocery=$?
 
 # Pass 3: electronics specialists (Technopolis, Zora, Technomarket, …)
-# Higher max + oversample so search seeds (TV sizes, brands) actually fill.
+# Hubs + search seeds only (skip RSS/sitemap — they flood non-electronics IDs
+# and waste fetch budget; last electronics run was Zora-heavy with thin peers).
 bg-brochure-ingest \
   --source broshura \
   --max-products "${ELECTRONICS_MAX}" \
@@ -77,8 +78,8 @@ bg-brochure-ingest \
   --oversample "${ELECTRONICS_OVERSAMPLE}" \
   --electronics-only \
   --no-grocery-only \
-  --use-sitemap \
-  --use-rss \
+  --no-use-sitemap \
+  --no-use-rss \
   --use-search-seeds \
   --embed \
   --write-report \

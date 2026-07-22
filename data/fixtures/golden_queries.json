@@ -1,0 +1,89 @@
+[
+  {
+    "id": "milk-plovdiv",
+    "message": "най-евтиното мляко",
+    "city": "Plovdiv",
+    "confirmed": true,
+    "auto_confirm_simple": true,
+    "expect": {
+      "must_rank": true,
+      "min_matched": 1,
+      "has_price_hint": true,
+      "must_not_unmatched": true
+    }
+  },
+  {
+    "id": "eggs-sofia",
+    "message": "яйца",
+    "city": "Sofia",
+    "confirmed": true,
+    "expect": {
+      "must_rank": true,
+      "min_matched": 1,
+      "has_price_hint": true
+    }
+  },
+  {
+    "id": "tv-typo-sofia",
+    "message": "най-евтния телевизор",
+    "city": "Sofia",
+    "confirmed": true,
+    "expect": {
+      "must_rank": true,
+      "min_matched": 1,
+      "has_price_hint": true
+    }
+  },
+  {
+    "id": "tv-budget-filter",
+    "message": "телевизор над 43 до 900",
+    "city": "Sofia",
+    "confirmed": true,
+    "expect": {
+      "must_rank": true,
+      "min_matched": 1
+    }
+  },
+  {
+    "id": "multi-list-confirm",
+    "message": "2 л мляко, 10 яйца, 1 кг ориз",
+    "city": "Plovdiv",
+    "confirmed": false,
+    "auto_confirm_simple": false,
+    "expect": {
+      "stage": "confirm"
+    }
+  },
+  {
+    "id": "multi-list-rank",
+    "message": "2 л мляко, 10 яйца, 1 кг ориз",
+    "city": "Plovdiv",
+    "confirmed": true,
+    "auto_confirm_simple": false,
+    "expect": {
+      "must_rank": true,
+      "min_matched": 2,
+      "has_price_hint": true
+    }
+  },
+  {
+    "id": "rice-varna",
+    "message": "ориз",
+    "city": "Varna",
+    "confirmed": true,
+    "expect": {
+      "must_rank": true,
+      "min_matched": 1
+    }
+  },
+  {
+    "id": "bread-burgas",
+    "message": "хляб",
+    "city": "Burgas",
+    "confirmed": true,
+    "expect": {
+      "must_rank": true,
+      "min_matched": 1
+    }
+  }
+]
