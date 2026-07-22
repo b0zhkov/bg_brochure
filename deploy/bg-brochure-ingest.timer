@@ -1,0 +1,12 @@
+[Unit]
+Description=Nightly bg-brochure catalog refresh (3-pass ingest)
+
+[Timer]
+# Every day at 04:30 local time
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=bg-brochure-ingest.service
+
+[Install]
+WantedBy=timers.target

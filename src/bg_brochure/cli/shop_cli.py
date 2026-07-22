@@ -1,0 +1,856 @@
+"""CLI: single shopper entry for Telegram (city + confirm + rank + UI).
+
+Designed so the agent can always run one command and paste final_answer /
+ui_hints.presentation without freeform invention.
+
+Multi-user: pass --user-id (Telegram peer / chat id). Session and profile are
+isolated under memory/grocery-sessions/ and memory/grocery-profiles/.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+from bg_brochure.cli.common import (
+    default_format,
+    exit_code_for_error,
+    success_code,
+    write_error_json,
+    write_json,
+)
+from bg_brochure.constants import (
+    DEFAULT_NEARBY_RADIUS_KM,
+    FORMAT_JSON,
+    FORMAT_TEXT,
+)
+from bg_brochure.graph.build import run_shopping_graph
+from bg_brochure.graph.normalize_list import normalize_shopping_list
+from bg_brochure.graph.ui_hints import (
+    CALLBACK_ADD,
+    CALLBACK_CANCEL,
+    CALLBACK_CONFIRM,
+    CALLBACK_DIRECTIONS,
+    CALLBACK_EDIT,
+    CALLBACK_NEED_LOCATION,
+    CALLBACK_SPLIT,
+    build_ui_hints,
+    confirm_buttons,
+    format_list_preview_bg,
+    presentation_payload,
+)
+from bg_brochure.logging_util import configure_logging, log_event, timed_operation
+from bg_brochure.session.store import (
+    DEFAULT_MEMORY_ROOT,
+    RateLimitExceeded,
+    check_rate_limit,
+    load_profile,
+    load_session,
+    resolve_paths,
+    save_profile,
+    save_session,
+)
+
+DEFAULT_USER_MD = Path.home() / ".openclaw" / "workspace" / "USER.md"
+DEFAULT_SESSION_PATH = DEFAULT_MEMORY_ROOT / "grocery-session.json"
+CITY_CALLBACK_RE = re.compile(r"^grocery:city:(.+)$", re.IGNORECASE)
+CALLBACK_PREFIX_RE = re.compile(
+    r"^(?:callback_data:\s*)?(grocery:[^\s]+)\s*$",
+    re.IGNORECASE,
+)
+
+logger = configure_logging("bg_brochure.shop")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Parser for bg-brochure-shop."""
+    parser = argparse.ArgumentParser(
+        prog="bg-brochure-shop",
+        description=(
+            "Telegram-oriented shopper entry: parse message/callback, "
+            "apply saved city, confirm or rank, emit final_answer + presentation."
+        ),
+    )
+    parser.add_argument(
+        "--message",
+        type=str,
+        default="",
+        help="User free-text message (shopping question or list).",
+    )
+    parser.add_argument(
+        "--callback",
+        type=str,
+        default=None,
+        help="Telegram callback value, e.g. grocery:confirm or grocery:city:Plovdiv.",
+    )
+    parser.add_argument("--city", type=str, default=None)
+    parser.add_argument("--lat", type=float, default=None)
+    parser.add_argument("--lon", type=float, default=None)
+    parser.add_argument(
+        "--radius-km",
+        type=float,
+        default=DEFAULT_NEARBY_RADIUS_KM,
+    )
+    parser.add_argument(
+        "--user-id",
+        type=str,
+        default=None,
+        help=(
+            "Telegram peer / chat id for isolated session + profile "
+            "(recommended for multi-user)."
+        ),
+    )
+    parser.add_argument(
+        "--user-md",
+        type=str,
+        default=str(DEFAULT_USER_MD),
+        help=(
+            "Legacy USER.md for Default city when no --user-id profile exists. "
+            "With --user-id, city is stored in the peer profile (not USER.md)."
+        ),
+    )
+    parser.add_argument(
+        "--session-file",
+        type=str,
+        default=None,
+        help=(
+            "Override session JSON path. Default: per-peer under "
+            "memory/grocery-sessions/ when --user-id is set, else legacy "
+            "grocery-session.json."
+        ),
+    )
+    parser.add_argument(
+        "--profile-file",
+        type=str,
+        default=None,
+        help="Override profile JSON path (city/lat/lon). Default: per-peer profile.",
+    )
+    parser.add_argument(
+        "--memory-root",
+        type=str,
+        default=None,
+        help="Root for grocery-sessions/ and grocery-profiles/ (default: OpenClaw memory).",
+    )
+    parser.add_argument(
+        "--list-json",
+        type=str,
+        default=None,
+        help="Optional explicit shopping list JSON array.",
+    )
+    parser.add_argument(
+        "--require-city",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Ask city chips when city unknown (default: true).",
+    )
+    parser.add_argument(
+        "--use-vector",
+        action="store_true",
+        help="Enable vector hybrid search (loads embed model; slower).",
+    )
+    parser.add_argument(
+        "--no-rate-limit",
+        action="store_true",
+        help="Disable per-user rate limiting for this invocation.",
+    )
+    parser.add_argument(
+        "--write-user-md",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Write Default city to USER.md. Default: true only when --user-id "
+            "is omitted (legacy single-user)."
+        ),
+    )
+    parser.add_argument(
+        "--format",
+        choices=(FORMAT_JSON, FORMAT_TEXT),
+        default=default_format(),
+    )
+    parser.add_argument("--pretty", action="store_true")
+    return parser
+
+
+def read_default_city(user_md_path: Path) -> str | None:
+    """Parse 'Default city: X' from USER.md when set to a real city."""
+    if not user_md_path.is_file():
+        return None
+    try:
+        text = user_md_path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    match = re.search(
+        r"(?im)^\s*[-*]?\s*\*?\*?Default city\*?\*?\s*:\s*(.+?)\s*$",
+        text,
+    )
+    if not match:
+        return None
+    value = match.group(1).strip()
+    # Ignore placeholders
+    low = value.casefold()
+    if not value or value.startswith("_") or "none" in low or "ask once" in low:
+        return None
+    # Strip trailing parenthetical notes
+    value = re.split(r"\s+[—–-]\s+", value)[0].strip()
+    value = value.strip("*_` ")
+    if len(value) < 2:
+        return None
+    return value
+
+
+def normalize_callback(raw: str | None) -> str | None:
+    """Extract grocery:* callback token from agent/callback text."""
+    if not raw:
+        return None
+    text = raw.strip()
+    # Full agent line: callback_data: grocery:confirm
+    match = CALLBACK_PREFIX_RE.match(text)
+    if match:
+        return match.group(1)
+    if "grocery:" in text.casefold():
+        found = re.search(r"(grocery:[^\s]+)", text, re.IGNORECASE)
+        if found:
+            return found.group(1)
+    return None
+
+
+def apply_callback(
+    callback: str | None,
+    *,
+    message: str,
+    city: str | None,
+    shopping_list: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """Translate callback into graph kwargs / control flags."""
+    result: dict[str, Any] = {
+        "message": message,
+        "city": city,
+        "shopping_list": shopping_list,
+        "confirmed": False,
+        "mode": None,
+        "abort": False,
+        "needs_location": False,
+        "edit_mode": False,
+        "add_mode": False,
+        "city_set": None,
+        "callback": callback,
+    }
+    if not callback:
+        return result
+
+    city_match = CITY_CALLBACK_RE.match(callback)
+    if city_match:
+        city_token = city_match.group(1).strip()
+        if city_token.casefold() == "other":
+            result["edit_mode"] = False
+            result["city"] = None
+            result["force_ask_city"] = True
+            return result
+        # Normalize known tokens
+        mapping = {
+            "sofia": "Sofia",
+            "plovdiv": "Plovdiv",
+            "varna": "Varna",
+            "burgas": "Burgas",
+        }
+        city_name = mapping.get(city_token.casefold(), city_token)
+        result["city"] = city_name
+        result["city_set"] = city_name
+        result["confirmed"] = True  # after city, run rank for simple Qs
+        return result
+
+    low = callback.casefold()
+    if low == CALLBACK_CONFIRM.casefold():
+        result["confirmed"] = True
+    elif low == CALLBACK_CANCEL.casefold():
+        result["abort"] = True
+    elif low == CALLBACK_EDIT.casefold():
+        result["edit_mode"] = True
+    elif low == CALLBACK_ADD.casefold():
+        result["add_mode"] = True
+    elif low == CALLBACK_SPLIT.casefold():
+        result["confirmed"] = True
+        result["mode"] = "split"
+    elif low in {
+        CALLBACK_DIRECTIONS.casefold(),
+        CALLBACK_NEED_LOCATION.casefold(),
+    }:
+        result["needs_location"] = True
+        result["confirmed"] = True
+    return result
+
+
+def write_city_to_user_md(user_md_path: Path, city: str) -> bool:
+    """Update Default city line in USER.md; return True if written."""
+    if not user_md_path.is_file():
+        return False
+    try:
+        text = user_md_path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    new_line = f"- **Default city:** {city}"
+    if re.search(r"(?im)^\s*[-*]?\s*\*?\*?Default city\*?\*?", text):
+        text = re.sub(
+            r"(?im)^\s*[-*]?\s*\*?\*?Default city\*?\*?\s*:.*$",
+            new_line,
+            text,
+            count=1,
+        )
+    else:
+        text = text.rstrip() + f"\n\n{new_line}\n"
+    try:
+        user_md_path.write_text(text, encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
+def _persist_city(
+    *,
+    city: str,
+    peer_id: str | None,
+    profile_path: Path | None,
+    user_md: Path,
+    write_user_md: bool,
+    lat: float | None,
+    lon: float | None,
+) -> None:
+    """Save city to peer profile (preferred) and optionally legacy USER.md."""
+    from datetime import datetime, timezone
+
+    if profile_path is not None:
+        save_profile(
+            profile_path,
+            {
+                "user_id": peer_id,
+                "city": city,
+                "lat": lat,
+                "lon": lon,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+    if write_user_md:
+        write_city_to_user_md(user_md, city)
+
+
+def run_shop_cli(argv: list[str] | None = None) -> int:
+    """Parse args, run shop graph, print answer/UI."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        # Import here so vector flag can set env before search modules run
+        import os
+
+        if not args.use_vector:
+            os.environ.setdefault("BG_BROCHURE_USE_VECTOR", "0")
+
+        from datetime import datetime, timezone
+
+        memory_root = Path(args.memory_root) if args.memory_root else None
+        session_path, profile_path, peer_id = resolve_paths(
+            user_id=args.user_id,
+            session_file=args.session_file,
+            profile_file=args.profile_file,
+            memory_root=memory_root,
+        )
+        # Legacy default when neither --user-id nor --session-file
+        if args.session_file is None and peer_id is None:
+            session_path = DEFAULT_SESSION_PATH
+
+        write_user_md = (
+            bool(args.write_user_md)
+            if args.write_user_md is not None
+            else peer_id is None
+        )
+
+        with timed_operation(
+            logger,
+            "shop",
+            user_id=peer_id,
+            has_callback=bool(args.callback),
+        ) as op:
+            try:
+                check_rate_limit(
+                    profile_path,
+                    user_id=peer_id,
+                    enabled=not args.no_rate_limit and peer_id is not None,
+                )
+            except RateLimitExceeded as rl:
+                op["outcome"] = "rate_limited"
+                payload = {
+                    "ok": False,
+                    "stage": "rate_limited",
+                    "final_answer": (
+                        "Твърде много заявки. Изчакай малко и опитай отново "
+                        f"(~{int(rl.retry_after_s)}s)."
+                    ),
+                    "errors": [str(rl)],
+                    "user_id": peer_id,
+                }
+                return emit(payload, args)
+
+            session = load_session(session_path)
+            profile = load_profile(profile_path) if profile_path else {}
+
+            message = (args.message or "").strip()
+            callback = normalize_callback(args.callback)
+            # Allow message that is only a callback
+            if not callback:
+                callback = normalize_callback(message)
+
+            # Restore context for button taps when agent omits --message
+            if callback and not message and not args.list_json:
+                message = str(session.get("message") or "").strip()
+            shopping_list = None
+            if args.list_json:
+                shopping_list = json.loads(args.list_json)
+                if not isinstance(shopping_list, list):
+                    raise ValueError("--list-json must be a JSON array")
+            elif callback and session.get("shopping_list"):
+                shopping_list = session.get("shopping_list")
+
+            # City resolution: CLI > profile > session > legacy USER.md
+            city = args.city
+            user_md = Path(args.user_md)
+            if not city and profile.get("city"):
+                city = str(profile["city"])
+            if not city and session.get("city"):
+                city = session.get("city")
+            if not city:
+                city = read_default_city(user_md)
+
+            lat = args.lat if args.lat is not None else session.get("lat")
+            if lat is None and profile.get("lat") is not None:
+                lat = profile.get("lat")
+            lon = args.lon if args.lon is not None else session.get("lon")
+            if lon is None and profile.get("lon") is not None:
+                lon = profile.get("lon")
+            # Coerce coords
+            if lat is not None:
+                lat = float(lat)
+            if lon is not None:
+                lon = float(lon)
+
+            cb = apply_callback(
+                callback,
+                message=message,
+                city=city,
+                shopping_list=shopping_list,
+            )
+            city = cb.get("city") or city
+
+            if cb.get("city_set"):
+                _persist_city(
+                    city=str(cb["city_set"]),
+                    peer_id=peer_id,
+                    profile_path=profile_path,
+                    user_md=user_md,
+                    write_user_md=write_user_md,
+                    lat=lat,
+                    lon=lon,
+                )
+
+            def _save(
+                *,
+                msg: str,
+                items: list[dict[str, Any]] | None,
+                stage: str | None,
+                city_val: str | None = city,
+            ) -> None:
+                save_session(
+                    session_path,
+                    {
+                        "message": msg,
+                        "shopping_list": items or [],
+                        "city": city_val,
+                        "lat": lat,
+                        "lon": lon,
+                        "stage": stage,
+                        "user_id": peer_id,
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                    },
+                )
+                # Keep profile coords/city warm when we have a peer
+                if profile_path is not None and (city_val or lat is not None):
+                    save_profile(
+                        profile_path,
+                        {
+                            "user_id": peer_id,
+                            "city": city_val,
+                            "lat": lat,
+                            "lon": lon,
+                            "updated_at": datetime.now(timezone.utc).isoformat(),
+                        },
+                    )
+
+            # Session follow-ups: add_item / edit with free-text (no callback)
+            session_stage = str(session.get("stage") or "")
+            if (
+                not callback
+                and message
+                and session_stage == "add_item"
+                and not args.list_json
+            ):
+                current = list(session.get("shopping_list") or [])
+                added = normalize_shopping_list(message)
+                if added:
+                    current.extend(added)
+                    shopping_list = current
+                    preview = format_list_preview_bg(shopping_list)
+                    buttons = confirm_buttons()
+                    payload = {
+                        "ok": True,
+                        "stage": "confirm",
+                        "final_answer": preview,
+                        "city": city,
+                        "user_id": peer_id,
+                        "shopping_list": shopping_list,
+                        "ui_hints": {
+                            "stage": "confirm",
+                            "suggested_buttons": [
+                                {"label": b["label"], "value": b["value"]}
+                                for b in buttons
+                            ],
+                            "presentation": presentation_payload(preview, buttons),
+                            "reply_text": preview,
+                        },
+                        "agent_instructions": (
+                            "List updated. Send final_answer + presentation; "
+                            "wait for grocery:confirm before ranking."
+                        ),
+                    }
+                    _save(
+                        msg=message,
+                        items=shopping_list,
+                        stage="confirm",
+                    )
+                    op["outcome"] = "confirm_after_add"
+                    op["stage"] = "confirm"
+                    return emit(payload, args)
+
+            if (
+                not callback
+                and message
+                and session_stage == "edit"
+                and not args.list_json
+            ):
+                shopping_list = normalize_shopping_list(message)
+                if shopping_list:
+                    preview = format_list_preview_bg(shopping_list)
+                    buttons = confirm_buttons()
+                    payload = {
+                        "ok": True,
+                        "stage": "confirm",
+                        "final_answer": preview,
+                        "city": city,
+                        "user_id": peer_id,
+                        "shopping_list": shopping_list,
+                        "ui_hints": {
+                            "stage": "confirm",
+                            "suggested_buttons": [
+                                {"label": b["label"], "value": b["value"]}
+                                for b in buttons
+                            ],
+                            "presentation": presentation_payload(preview, buttons),
+                            "reply_text": preview,
+                        },
+                        "agent_instructions": (
+                            "List replaced. Send confirm buttons; wait for grocery:confirm."
+                        ),
+                    }
+                    _save(msg=message, items=shopping_list, stage="confirm")
+                    op["outcome"] = "confirm_after_edit"
+                    op["stage"] = "confirm"
+                    return emit(payload, args)
+
+            if cb.get("abort"):
+                payload = {
+                    "ok": True,
+                    "stage": "cancelled",
+                    "final_answer": "Добре, отменям. Пиши нов списък когато си готов.",
+                    "city": city,
+                    "user_id": peer_id,
+                    "ui_hints": {"stage": "cancelled", "presentation": None},
+                }
+                _save(
+                    msg=message,
+                    items=shopping_list or [],
+                    stage="cancelled",
+                )
+                op["outcome"] = "cancelled"
+                return emit(payload, args)
+
+            if cb.get("edit_mode"):
+                current_list = shopping_list or session.get("shopping_list") or []
+                payload = {
+                    "ok": True,
+                    "stage": "edit",
+                    "final_answer": (
+                        "Изпрати коригирания списък (напр. „2 л мляко, 10 яйца“)."
+                    ),
+                    "city": city,
+                    "user_id": peer_id,
+                    "shopping_list": current_list,
+                    "ui_hints": {"stage": "edit", "presentation": None},
+                    "agent_instructions": (
+                        "User is editing the list. On next free-text message, "
+                        "re-run bg-brochure-shop --message \"…\" "
+                        "(session stage=edit merges)."
+                    ),
+                }
+                _save(
+                    msg=message or str(session.get("message") or ""),
+                    items=current_list,
+                    stage="edit",
+                )
+                op["outcome"] = "edit"
+                return emit(payload, args)
+
+            if cb.get("add_mode"):
+                current = shopping_list or session.get("shopping_list") or []
+                preview = ", ".join(
+                    str(item.get("name") or "")
+                    for item in current
+                    if isinstance(item, dict)
+                )
+                payload = {
+                    "ok": True,
+                    "stage": "add_item",
+                    "final_answer": (
+                        "Напиши **един** продукт за добавяне (напр. „1 кг брашно“)."
+                        + (f"\nТекущ списък: {preview}" if preview else "")
+                    ),
+                    "city": city,
+                    "user_id": peer_id,
+                    "shopping_list": current,
+                    "ui_hints": {"stage": "add_item", "presentation": None},
+                    "agent_instructions": (
+                        "User will send one more product line. Append to shopping_list "
+                        "and re-run bg-brochure-shop with --list-json of the full list "
+                        "(or --message of full list). Do not rank until they confirm."
+                    ),
+                }
+                _save(
+                    msg=message or str(session.get("message") or ""),
+                    items=current,
+                    stage="add_item",
+                )
+                op["outcome"] = "add_item"
+                return emit(payload, args)
+
+            if cb.get("needs_location") and (lat is None or lon is None):
+                payload = {
+                    "ok": True,
+                    "stage": "need_location",
+                    "final_answer": (
+                        "За разстояние и Google Maps: изпрати **локация** 📍\n"
+                        "В Telegram: 📎 (Attach) → **Location** → избери точката на картата.\n"
+                        "(Няма отделен бутон „Сподели локация“ — ползвай pin.)"
+                    ),
+                    "city": city,
+                    "user_id": peer_id,
+                    "ui_hints": {
+                        "stage": "need_location",
+                        "suggested_buttons": [
+                            {
+                                "label": "Сподели локация",
+                                "value": "grocery:need_location",
+                            }
+                        ],
+                        "presentation": {
+                            "blocks": [
+                                {
+                                    "type": "text",
+                                    "text": (
+                                        "За разстояние и Google Maps: изпрати **локация** "
+                                        "(Telegram pin 📍)."
+                                    ),
+                                }
+                            ]
+                        },
+                    },
+                    "agent_instructions": (
+                        "Ask the user to send a Telegram location pin. "
+                        "When LocationLat/LocationLon arrive, re-run shop with --lat --lon "
+                        "and --callback grocery:directions or --confirm."
+                    ),
+                }
+                _save(
+                    msg=message or str(session.get("message") or ""),
+                    items=shopping_list or session.get("shopping_list") or [],
+                    stage="need_location",
+                )
+                op["outcome"] = "need_location"
+                return emit(payload, args)
+
+            # Directions with coordinates already known → re-rank with geo
+            if (
+                cb.get("needs_location")
+                and lat is not None
+                and lon is not None
+                and not cb.get("mode")
+            ):
+                if shopping_list is None and session.get("shopping_list"):
+                    shopping_list = session.get("shopping_list")
+                if not message and session.get("message"):
+                    message = str(session.get("message") or "")
+                cb["confirmed"] = True
+                # Persist pin on profile
+                if profile_path is not None:
+                    save_profile(
+                        profile_path,
+                        {
+                            "user_id": peer_id,
+                            "city": city,
+                            "lat": lat,
+                            "lon": lon,
+                            "updated_at": datetime.now(timezone.utc).isoformat(),
+                        },
+                    )
+
+            # Empty input
+            if not message and not shopping_list and not cb.get("confirmed"):
+                payload = {
+                    "ok": False,
+                    "stage": "error",
+                    "final_answer": (
+                        "Напиши продукт или списък (напр. „най-евтиното мляко“)."
+                    ),
+                    "errors": ["missing message"],
+                    "user_id": peer_id,
+                }
+                op["outcome"] = "missing_message"
+                return emit(payload, args)
+
+            user_input = message or "list"
+            require_city = bool(args.require_city) and not cb.get("force_ask_city") is False
+            if cb.get("force_ask_city"):
+                require_city = True
+                city = None
+
+            confirmed = bool(cb.get("confirmed"))
+            mode = cb.get("mode")
+
+            state = run_shopping_graph(
+                user_input=user_input,
+                confirmed=confirmed,
+                shopping_list=shopping_list,
+                lat=lat,
+                lon=lon,
+                radius_km=args.radius_km,
+                city=city,
+                mode=mode,
+                auto_confirm_simple=True,
+                require_city=require_city
+                and not city
+                and (lat is None or lon is None),
+            )
+
+            if not state.get("ui_hints"):
+                state["ui_hints"] = build_ui_hints(state)
+
+            stage = (state.get("ui_hints") or {}).get("stage")
+            payload = {
+                "ok": True,
+                "stage": stage,
+                "city": city or state.get("city"),
+                "city_saved": cb.get("city_set"),
+                "user_id": peer_id,
+                "confirmed": state.get("confirmed"),
+                "shopping_list": state.get("shopping_list") or [],
+                "ranking": state.get("ranking"),
+                "split_result": state.get("split_result"),
+                "unmatched_names": state.get("unmatched_names") or [],
+                "final_answer": state.get("final_answer") or "",
+                "pending_message": state.get("pending_message") or "",
+                "errors": state.get("errors") or [],
+                "ui_hints": state.get("ui_hints") or {},
+                "agent_instructions": agent_instructions(
+                    state,
+                    city_saved=cb.get("city_set"),
+                    peer_id=peer_id,
+                ),
+            }
+            _save(
+                msg=message or user_input,
+                items=payload["shopping_list"],
+                stage=stage,
+                city_val=payload.get("city"),
+            )
+            op["outcome"] = str(stage or "ok")
+            op["stage"] = stage
+            op["unmatched"] = len(payload.get("unmatched_names") or [])
+            op["city"] = payload.get("city")
+            return emit(payload, args)
+    except Exception as error:
+        log_event(
+            logger,
+            "shop.unhandled",
+            level=40,  # ERROR
+            error=str(error)[:300],
+        )
+        write_error_json(error)
+        return exit_code_for_error(error)
+
+
+def agent_instructions(
+    state: dict[str, Any],
+    city_saved: str | None,
+    peer_id: str | None = None,
+) -> str:
+    """Short instruction for the LLM after tool output."""
+    hints = state.get("ui_hints") or {}
+    stage = hints.get("stage")
+    parts = [
+        "Reply to the user with final_answer (Bulgarian). Do not invent prices.",
+    ]
+    if city_saved and peer_id:
+        parts.append(
+            f"City '{city_saved}' was saved to this user's profile "
+            f"(user-id={peer_id}); reuse --user-id next time."
+        )
+    elif city_saved:
+        parts.append(
+            f"City '{city_saved}' was saved to USER.md — reuse with --city next time."
+        )
+    if peer_id:
+        parts.append(f"Always pass --user-id {peer_id} for this peer.")
+    if hints.get("presentation"):
+        parts.append(
+            "If the channel supports inline buttons, send ui_hints.presentation "
+            "via the message tool / openclaw message send --presentation."
+        )
+    if stage == "ask_city":
+        parts.append("Do not rank until the user picks a city or sends a location pin.")
+    if stage == "confirm":
+        parts.append(
+            "Wait for grocery:confirm, grocery:add, grocery:edit, or corrected list text."
+        )
+    if stage == "ranked" and not hints.get("has_location"):
+        parts.append(
+            "Offer location pin for Maps directions; do not invent coordinates."
+        )
+    return " ".join(parts)
+
+
+def emit(payload: dict[str, Any], args: argparse.Namespace) -> int:
+    """Write JSON or text answer."""
+    if args.format == FORMAT_TEXT:
+        sys.stdout.write(str(payload.get("final_answer") or ""))
+        sys.stdout.write("\n")
+    else:
+        write_json(payload, sys.stdout, pretty=args.pretty)
+    return success_code()
+
+
+def main() -> None:
+    """Console-script entry point."""
+    raise SystemExit(run_shop_cli())
+
+
+if __name__ == "__main__":
+    main()

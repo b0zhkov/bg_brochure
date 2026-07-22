@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bg-brochure"
+version = "0.2.0"
+description = "Bulgarian grocery deal ranking: unit math and single-store optimization"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "psycopg[binary]>=3.1",
+    "sentence-transformers>=3.0.0",
+    "httpx>=0.27",
+    "langgraph>=0.2",
+    "langchain-core>=0.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+bg-brochure-rank = "bg_brochure.cli.rank_cli:main"
+bg-brochure-rank-demo = "bg_brochure.ranking.demo:main"
+bg-brochure-search = "bg_brochure.cli.search_cli:main"
+bg-brochure-seed = "bg_brochure.cli.seed_cli:main"
+bg-brochure-gc = "bg_brochure.cli.gc_cli:main"
+bg-brochure-quote = "bg_brochure.cli.quote_cli:main"
+bg-brochure-migrate = "bg_brochure.cli.migrate_cli:main"
+bg-brochure-stores-seed = "bg_brochure.cli.stores_seed_cli:main"
+bg-brochure-nearby = "bg_brochure.cli.nearby_cli:main"
+bg-brochure-embed = "bg_brochure.cli.embed_cli:main"
+bg-brochure-split = "bg_brochure.cli.split_cli:main"
+bg-brochure-ingest = "bg_brochure.cli.ingest_cli:main"
+bg-brochure-run = "bg_brochure.cli.run_cli:main"
+bg-brochure-shop = "bg_brochure.cli.shop_cli:main"
+bg-brochure-embed-server = "bg_brochure.cli.embed_server_cli:main"
+bg-brochure-status = "bg_brochure.cli.status_cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

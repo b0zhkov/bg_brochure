@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: bgbrochure
+          POSTGRES_USER: bgbrochure
+          POSTGRES_PASSWORD: ci_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bgbrochure -d bgbrochure"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://bgbrochure:ci_test_only@127.0.0.1:5432/bgbrochure
+      BG_BROCHURE_USE_VECTOR: "0"
+      BG_BROCHURE_LOG_JSON: "0"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package
+        run: |
+          python -m pip install -U pip
+          # CI: skip heavy torch/sentence-transformers if possible — install core deps
+          pip install "psycopg[binary]>=3.1" "httpx>=0.27" "langgraph>=0.2" "langchain-core>=0.3" "pytest>=8.0"
+          pip install -e .
+      - name: Unit tests
+        run: pytest -q --ignore=tests/test_multi_city_and_embed.py -k "not embed"

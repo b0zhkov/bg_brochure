@@ -1,0 +1,151 @@
+{
+  "offers": [
+    {
+      "external_id": "inbox:demo:milk-fantastico",
+      "product_name": "Нашето Прясно мляко 3% 1 л",
+      "price_bgn": 2.35,
+      "list_price_bgn": 2.79,
+      "unit_metric": "1 l",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Fantastico"
+    },
+    {
+      "external_id": "inbox:demo:eggs-tmarket",
+      "product_name": "T-Market Яйца M 10 бр",
+      "price_bgn": 3.69,
+      "list_price_bgn": 4.2,
+      "unit_metric": "pack of 10",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "T-Market"
+    },
+    {
+      "external_id": "inbox:demo:eggs6-lidl",
+      "product_name": "яйца M размер",
+      "price_bgn": 1.98,
+      "list_price_bgn": 2.49,
+      "unit_metric": "pack of 6",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.92,
+      "seller_name": "Lidl"
+    },
+    {
+      "external_id": "inbox:demo:rice-hit",
+      "product_name": "HIT Ориз дългозърнест 1 кг",
+      "price_bgn": 2.55,
+      "list_price_bgn": 3.1,
+      "unit_metric": "1 kg",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "HIT"
+    },
+    {
+      "external_id": "inbox:demo:bread-cba",
+      "product_name": "CBA Типов хляб 500 г",
+      "price_bgn": 1.18,
+      "list_price_bgn": 1.45,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "CBA"
+    },
+    {
+      "external_id": "inbox:demo:milk-lidl",
+      "product_name": "Pilos Прясно мляко 3.6% 1 л",
+      "price_bgn": 2.19,
+      "list_price_bgn": 2.55,
+      "unit_metric": "1 l",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.95,
+      "seller_name": "Lidl"
+    },
+    {
+      "external_id": "inbox:demo:tv-technopolis",
+      "product_name": "Телевизор Samsung UE43DU7172UXXH LED 43\"",
+      "price_bgn": 499.0,
+      "list_price_bgn": 599.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technopolis"
+    },
+    {
+      "external_id": "inbox:demo:tv-technomarket",
+      "product_name": "Телевизор LG 43UR78006LK 43\" 4K UHD",
+      "price_bgn": 529.0,
+      "list_price_bgn": 629.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.9,
+      "seller_name": "Technomarket"
+    },
+    {
+      "external_id": "inbox:demo:tv-maxxmart",
+      "product_name": "Телевизор Hisense 43A6K 43\" 4K",
+      "price_bgn": 449.0,
+      "list_price_bgn": 519.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.88,
+      "seller_name": "Maxxmart"
+    },
+    {
+      "external_id": "inbox:demo:laptop-temax",
+      "product_name": "Лаптоп Lenovo IdeaPad 3 15IAU7",
+      "price_bgn": 699.0,
+      "list_price_bgn": 799.0,
+      "unit_metric": "1 pcs",
+      "valid_until": "2026-12-31T23:59:59+02:00",
+      "source": "inbox_json",
+      "confidence": 0.88,
+      "seller_name": "TeMax"
+    }
+  ],
+  "baselines": [
+    {
+      "product_name": "мляко",
+      "price_bgn": 2.49,
+      "unit_metric": "1 l",
+      "source": "inbox_baseline",
+      "confidence": 0.85
+    },
+    {
+      "product_name": "яйца",
+      "price_bgn": 4.2,
+      "unit_metric": "pack of 10",
+      "source": "inbox_baseline",
+      "confidence": 0.85
+    },
+    {
+      "product_name": "ориз",
+      "price_bgn": 2.8,
+      "unit_metric": "1 kg",
+      "source": "inbox_baseline",
+      "confidence": 0.85
+    },
+    {
+      "product_name": "хляб",
+      "price_bgn": 1.49,
+      "unit_metric": "1 pcs",
+      "source": "inbox_baseline",
+      "confidence": 0.85
+    },
+    {
+      "product_name": "олио",
+      "price_bgn": 4.99,
+      "unit_metric": "1 l",
+      "source": "inbox_baseline",
+      "confidence": 0.85
+    }
+  ]
+}

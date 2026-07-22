@@ -1,0 +1,591 @@
+{
+  "shopping_list": [
+    {
+      "name": "мляко",
+      "quantity": 2,
+      "preferred_unit": "l"
+    },
+    {
+      "name": "яйца",
+      "quantity": 10,
+      "preferred_unit": "pcs"
+    },
+    {
+      "name": "ориз",
+      "quantity": 1,
+      "preferred_unit": "kg"
+    }
+  ],
+  "baselines": [
+    {
+      "product_name": "мляко",
+      "price_bgn": 2.55,
+      "unit_metric": "1 l",
+      "source": "fixture_baseline",
+      "confidence": 0.9,
+      "last_seen_price": 2.55
+    },
+    {
+      "product_name": "яйца",
+      "price_bgn": 4.2,
+      "unit_metric": "pack of 10",
+      "source": "fixture_baseline",
+      "confidence": 0.85,
+      "last_seen_price": 4.2
+    },
+    {
+      "product_name": "ориз",
+      "price_bgn": 3.2,
+      "unit_metric": "1 kg",
+      "source": "fixture_baseline",
+      "confidence": 0.9,
+      "last_seen_price": 3.2
+    },
+    {
+      "product_name": "хляб",
+      "price_bgn": 1.6,
+      "unit_metric": "1 pcs",
+      "source": "fixture_baseline",
+      "confidence": 0.85,
+      "last_seen_price": 1.6
+    },
+    {
+      "product_name": "олио",
+      "price_bgn": 4.9,
+      "unit_metric": "1 l",
+      "source": "fixture_baseline",
+      "confidence": 0.85,
+      "last_seen_price": 4.9
+    },
+    {
+      "product_name": "кисело мляко",
+      "price_bgn": 0.95,
+      "unit_metric": "1 pcs",
+      "source": "fixture_baseline",
+      "confidence": 0.85,
+      "last_seen_price": 0.95
+    },
+    {
+      "product_name": "брашно",
+      "price_bgn": 1.8,
+      "unit_metric": "1 kg",
+      "source": "fixture_baseline",
+      "confidence": 0.85,
+      "last_seen_price": 1.8
+    },
+    {
+      "product_name": "масло",
+      "price_bgn": 3.4,
+      "unit_metric": "1 pcs",
+      "source": "fixture_baseline",
+      "confidence": 0.85,
+      "last_seen_price": 3.4
+    }
+  ],
+  "offers": [
+    {
+      "product_name": "Pilos Прясно мляко 3.6% 1 л",
+      "store_id": "lidl-demo-1",
+      "store_brand": "Lidl",
+      "price_bgn": 2.19,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Pilos Яйца размер M 10 бр",
+      "store_id": "lidl-demo-1",
+      "store_brand": "Lidl",
+      "price_bgn": 3.69,
+      "unit_metric": "pack of 10",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Lidl Ориз дългозърнест 1 кг",
+      "store_id": "lidl-demo-1",
+      "store_brand": "Lidl",
+      "price_bgn": 2.9,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Lidl Типов хляб 500 г",
+      "store_id": "lidl-demo-1",
+      "store_brand": "Lidl",
+      "price_bgn": 1.19,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Lidl Слънчогледово олио 1 л",
+      "store_id": "lidl-demo-1",
+      "store_brand": "Lidl",
+      "price_bgn": 4.29,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Pilos Кисело мляко 3.6% 400 г",
+      "store_id": "lidl-demo-1",
+      "store_brand": "Lidl",
+      "price_bgn": 0.79,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Lidl Брашно тип 500 1 кг",
+      "store_id": "lidl-demo-1",
+      "store_brand": "Lidl",
+      "price_bgn": 1.49,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Pilos Краве масло 125 г",
+      "store_id": "lidl-demo-1",
+      "store_brand": "Lidl",
+      "price_bgn": 2.99,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "K-Classic Прясно мляко 3% 1 л",
+      "store_id": "kaufland-demo-1",
+      "store_brand": "Kaufland",
+      "price_bgn": 2.15,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "K-Classic Яйца M 10 бр",
+      "store_id": "kaufland-demo-1",
+      "store_brand": "Kaufland",
+      "price_bgn": 3.59,
+      "unit_metric": "pack of 10",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "K-Classic Ориз 1 кг",
+      "store_id": "kaufland-demo-1",
+      "store_brand": "Kaufland",
+      "price_bgn": 2.5,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Kaufland Хляб Добруджа 650 г",
+      "store_id": "kaufland-demo-1",
+      "store_brand": "Kaufland",
+      "price_bgn": 1.29,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "K-Classic Олио 1 л",
+      "store_id": "kaufland-demo-1",
+      "store_brand": "Kaufland",
+      "price_bgn": 4.49,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "K-Classic Кисело мляко 2% 400 г",
+      "store_id": "kaufland-demo-1",
+      "store_brand": "Kaufland",
+      "price_bgn": 0.85,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "K-Classic Брашно 1 кг",
+      "store_id": "kaufland-demo-1",
+      "store_brand": "Kaufland",
+      "price_bgn": 1.59,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "K-Classic Масло 125 г",
+      "store_id": "kaufland-demo-1",
+      "store_brand": "Kaufland",
+      "price_bgn": 3.19,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Clever Прясно мляко 3% 1 л",
+      "store_id": "billa-demo-1",
+      "store_brand": "Billa",
+      "price_bgn": 2.29,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Clever Яйца M 10 бр",
+      "store_id": "billa-demo-1",
+      "store_brand": "Billa",
+      "price_bgn": 3.89,
+      "unit_metric": "pack of 10",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Clever Ориз 1 кг",
+      "store_id": "billa-demo-1",
+      "store_brand": "Billa",
+      "price_bgn": 2.99,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Billa Хляб 500 г",
+      "store_id": "billa-demo-1",
+      "store_brand": "Billa",
+      "price_bgn": 1.39,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Clever Олио 1 л",
+      "store_id": "billa-demo-1",
+      "store_brand": "Billa",
+      "price_bgn": 4.69,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Clever Кисело мляко 400 г",
+      "store_id": "billa-demo-1",
+      "store_brand": "Billa",
+      "price_bgn": 0.89,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Clever Брашно 1 кг",
+      "store_id": "billa-demo-1",
+      "store_brand": "Billa",
+      "price_bgn": 1.69,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Clever Масло 125 г",
+      "store_id": "billa-demo-1",
+      "store_brand": "Billa",
+      "price_bgn": 3.29,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Нашето Прясно мляко 3% 1 л",
+      "store_id": "fantastico-demo-1",
+      "store_brand": "Fantastico",
+      "price_bgn": 2.35,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Нашето Яйца M 10 бр",
+      "store_id": "fantastico-demo-1",
+      "store_brand": "Fantastico",
+      "price_bgn": 3.79,
+      "unit_metric": "pack of 10",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Нашето Ориз 1 кг",
+      "store_id": "fantastico-demo-1",
+      "store_brand": "Fantastico",
+      "price_bgn": 2.75,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Fantastico Хляб 500 г",
+      "store_id": "fantastico-demo-1",
+      "store_brand": "Fantastico",
+      "price_bgn": 1.25,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Нашето Олио 1 л",
+      "store_id": "fantastico-demo-1",
+      "store_brand": "Fantastico",
+      "price_bgn": 4.39,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Нашето Кисело мляко 400 г",
+      "store_id": "fantastico-demo-1",
+      "store_brand": "Fantastico",
+      "price_bgn": 0.82,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Нашето Брашно 1 кг",
+      "store_id": "fantastico-demo-1",
+      "store_brand": "Fantastico",
+      "price_bgn": 1.55,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "Нашето Масло 125 г",
+      "store_id": "fantastico-demo-1",
+      "store_brand": "Fantastico",
+      "price_bgn": 3.09,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "T-Market Прясно мляко 3% 1 л",
+      "store_id": "tmarket-demo-1",
+      "store_brand": "T-Market",
+      "price_bgn": 2.25,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "T-Market Яйца M 10 бр",
+      "store_id": "tmarket-demo-1",
+      "store_brand": "T-Market",
+      "price_bgn": 3.69,
+      "unit_metric": "pack of 10",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "T-Market Ориз 1 кг",
+      "store_id": "tmarket-demo-1",
+      "store_brand": "T-Market",
+      "price_bgn": 2.85,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "T-Market Хляб 500 г",
+      "store_id": "tmarket-demo-1",
+      "store_brand": "T-Market",
+      "price_bgn": 1.22,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "T-Market Олио 1 л",
+      "store_id": "tmarket-demo-1",
+      "store_brand": "T-Market",
+      "price_bgn": 4.35,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "T-Market Кисело мляко 400 г",
+      "store_id": "tmarket-demo-1",
+      "store_brand": "T-Market",
+      "price_bgn": 0.8,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "T-Market Брашно 1 кг",
+      "store_id": "tmarket-demo-1",
+      "store_brand": "T-Market",
+      "price_bgn": 1.52,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "T-Market Масло 125 г",
+      "store_id": "tmarket-demo-1",
+      "store_brand": "T-Market",
+      "price_bgn": 3.05,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "HIT Прясно мляко 3% 1 л",
+      "store_id": "hit-demo-1",
+      "store_brand": "HIT",
+      "price_bgn": 2.39,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "HIT Яйца M 10 бр",
+      "store_id": "hit-demo-1",
+      "store_brand": "HIT",
+      "price_bgn": 3.99,
+      "unit_metric": "pack of 10",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "HIT Ориз 1 кг",
+      "store_id": "hit-demo-1",
+      "store_brand": "HIT",
+      "price_bgn": 2.7,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "HIT Хляб 500 г",
+      "store_id": "hit-demo-1",
+      "store_brand": "HIT",
+      "price_bgn": 1.32,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "HIT Олио 1 л",
+      "store_id": "hit-demo-1",
+      "store_brand": "HIT",
+      "price_bgn": 4.55,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "HIT Кисело мляко 400 г",
+      "store_id": "hit-demo-1",
+      "store_brand": "HIT",
+      "price_bgn": 0.86,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "HIT Брашно 1 кг",
+      "store_id": "hit-demo-1",
+      "store_brand": "HIT",
+      "price_bgn": 1.62,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "HIT Масло 125 г",
+      "store_id": "hit-demo-1",
+      "store_brand": "HIT",
+      "price_bgn": 3.15,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "CBA Прясно мляко 3% 1 л",
+      "store_id": "cba-demo-1",
+      "store_brand": "CBA",
+      "price_bgn": 2.45,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "CBA Яйца M 10 бр",
+      "store_id": "cba-demo-1",
+      "store_brand": "CBA",
+      "price_bgn": 3.95,
+      "unit_metric": "pack of 10",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "CBA Ориз 1 кг",
+      "store_id": "cba-demo-1",
+      "store_brand": "CBA",
+      "price_bgn": 2.95,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "CBA Хляб 500 г",
+      "store_id": "cba-demo-1",
+      "store_brand": "CBA",
+      "price_bgn": 1.35,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "CBA Олио 1 л",
+      "store_id": "cba-demo-1",
+      "store_brand": "CBA",
+      "price_bgn": 4.59,
+      "unit_metric": "1 l",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "CBA Кисело мляко 400 г",
+      "store_id": "cba-demo-1",
+      "store_brand": "CBA",
+      "price_bgn": 0.88,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "CBA Брашно 1 кг",
+      "store_id": "cba-demo-1",
+      "store_brand": "CBA",
+      "price_bgn": 1.65,
+      "unit_metric": "1 kg",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    },
+    {
+      "product_name": "CBA Масло 125 г",
+      "store_id": "cba-demo-1",
+      "store_brand": "CBA",
+      "price_bgn": 3.25,
+      "unit_metric": "1 pcs",
+      "source": "fixture_promo",
+      "confidence": 0.9
+    }
+  ]
+}

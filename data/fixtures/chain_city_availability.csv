@@ -1,0 +1,101 @@
+# Auto-derived from stores_by_city_broshura_bg.csv (all retail domains).
+# brand,city,category — edit master wide CSV then re-run convert, or edit this file.
+brand,city,category
+BORO Teracol,Burgas,diy
+BORO Teracol,Plovdiv,diy
+BORO Teracol,Sofia,diy
+BORO Teracol,Varna,diy
+GStroy,Plovdiv,diy
+GStroy,Sofia,diy
+GStroy,Varna,diy
+Masterhaus,Burgas,diy
+Masterhaus,Plovdiv,diy
+Masterhaus,Sofia,diy
+Masterhaus,Varna,diy
+Praktiker,Burgas,diy
+Praktiker,Plovdiv,diy
+Praktiker,Sofia,diy
+Praktiker,Varna,diy
+Praktis,Burgas,diy
+Praktis,Plovdiv,diy
+Praktis,Sofia,diy
+Praktis,Varna,diy
+Rila,Burgas,diy
+Rila,Plovdiv,diy
+Rila,Sofia,diy
+Rila,Varna,diy
+Lili Drogerie,Burgas,drogerie
+Lili Drogerie,Plovdiv,drogerie
+Lili Drogerie,Sofia,drogerie
+Lili Drogerie,Varna,drogerie
+Maxxmart,Burgas,electronics
+Maxxmart,Plovdiv,electronics
+Maxxmart,Sofia,electronics
+Maxxmart,Varna,electronics
+TeMax,Sofia,electronics
+TeMax,Varna,electronics
+Technomarket,Burgas,electronics
+Technomarket,Plovdiv,electronics
+Technomarket,Sofia,electronics
+Technomarket,Varna,electronics
+Technopolis,Burgas,electronics
+Technopolis,Plovdiv,electronics
+Technopolis,Sofia,electronics
+Technopolis,Varna,electronics
+Zora,Burgas,electronics
+Zora,Plovdiv,electronics
+Zora,Sofia,electronics
+Zora,Varna,electronics
+Billa,Burgas,food
+Billa,Plovdiv,food
+Billa,Sofia,food
+Billa,Varna,food
+CBA,Burgas,food
+Fantastico,Plovdiv,food
+Fantastico,Sofia,food
+HIT,Sofia,food
+InterMarket,Plovdiv,food
+InterMarket,Varna,food
+Kaufland,Burgas,food
+Kaufland,Plovdiv,food
+Kaufland,Sofia,food
+Kaufland,Varna,food
+Lidl,Burgas,food
+Lidl,Plovdiv,food
+Lidl,Sofia,food
+Lidl,Varna,food
+Slanchevi Lachi,Plovdiv,food
+Slanchevi Lachi,Sofia,food
+Stop4eto,Plovdiv,food
+Stop4eto,Sofia,food
+T-Market,Burgas,food
+T-Market,Plovdiv,food
+T-Market,Sofia,food
+T-Market,Varna,food
+Zhanet,Burgas,food
+Aiko,Sofia,home
+COMO,Sofia,home
+IKEA,Sofia,home
+InHouse,Burgas,home
+InHouse,Sofia,home
+JYSK,Burgas,home
+JYSK,Plovdiv,home
+JYSK,Sofia,home
+JYSK,Varna,home
+Office 1,Sofia,office
+BENU,Sofia,pharmacy
+Decathlon,Sofia,sport
+TEDi,Burgas,variety
+TEDi,Sofia,variety
+Techmart,Burgas,electronics
+Techmart,Plovdiv,electronics
+Techmart,Sofia,electronics
+Techmart,Varna,electronics
+Technomix,Burgas,electronics
+Technomix,Plovdiv,electronics
+Technomix,Sofia,electronics
+Technomix,Varna,electronics
+Interserviz Uzunovi,Burgas,electronics
+Interserviz Uzunovi,Plovdiv,electronics
+Interserviz Uzunovi,Sofia,electronics
+Interserviz Uzunovi,Varna,electronics

@@ -1,0 +1,26 @@
+services:
+  db:
+    build:
+      context: ./docker/db
+    image: bg-brochure-db:pg16-postgis
+    container_name: bg-brochure-db
+    restart: unless-stopped
+    environment:
+      # Production: set POSTGRES_PASSWORD in env / .env (never commit secrets).
+      # Dev fallback is intentionally weak — rotate before any multi-user deploy.
+      POSTGRES_DB: ${POSTGRES_DB:-bgbrochure}
+      POSTGRES_USER: ${POSTGRES_USER:-bgbrochure}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bgbrochure_dev_change_me}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - bg_brochure_pgdata:/var/lib/postgresql/data
+      - ./sql/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bgbrochure} -d ${POSTGRES_DB:-bgbrochure}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  bg_brochure_pgdata:

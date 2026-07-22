@@ -1,0 +1,904 @@
+{
+  "stores": [
+    {
+      "id": "demo-sofia-aiko-1",
+      "brand": "Aiko",
+      "city": "Sofia",
+      "latitude": 42.685,
+      "longitude": 23.309,
+      "osm_id": 940001,
+      "category": "home"
+    },
+    {
+      "id": "demo-sofia-benu-1",
+      "brand": "BENU",
+      "city": "Sofia",
+      "latitude": 42.688,
+      "longitude": 23.309,
+      "osm_id": 940002,
+      "category": "pharmacy"
+    },
+    {
+      "id": "demo-burgas-boroteracol-1",
+      "brand": "BORO Teracol",
+      "city": "Burgas",
+      "latitude": 42.499,
+      "longitude": 27.448,
+      "osm_id": 940003,
+      "category": "diy"
+    },
+    {
+      "id": "demo-plovdiv-boroteracol-1",
+      "brand": "BORO Teracol",
+      "city": "Plovdiv",
+      "latitude": 42.137,
+      "longitude": 24.738,
+      "osm_id": 940004,
+      "category": "diy"
+    },
+    {
+      "id": "demo-sofia-boroteracol-1",
+      "brand": "BORO Teracol",
+      "city": "Sofia",
+      "latitude": 42.697,
+      "longitude": 23.309,
+      "osm_id": 940005,
+      "category": "diy"
+    },
+    {
+      "id": "demo-varna-boroteracol-1",
+      "brand": "BORO Teracol",
+      "city": "Varna",
+      "latitude": 43.218,
+      "longitude": 27.898,
+      "osm_id": 940006,
+      "category": "diy"
+    },
+    {
+      "id": "demo-burgas-billa-1",
+      "brand": "Billa",
+      "city": "Burgas",
+      "latitude": 42.511,
+      "longitude": 27.448,
+      "osm_id": 940007,
+      "category": "food"
+    },
+    {
+      "id": "demo-plovdiv-billa-1",
+      "brand": "Billa",
+      "city": "Plovdiv",
+      "latitude": 42.149,
+      "longitude": 24.738,
+      "osm_id": 940008,
+      "category": "food"
+    },
+    {
+      "id": "demo-sofia-billa-1",
+      "brand": "Billa",
+      "city": "Sofia",
+      "latitude": 42.709,
+      "longitude": 23.309,
+      "osm_id": 940009,
+      "category": "food"
+    },
+    {
+      "id": "demo-varna-billa-1",
+      "brand": "Billa",
+      "city": "Varna",
+      "latitude": 43.203,
+      "longitude": 27.902,
+      "osm_id": 940010,
+      "category": "food"
+    },
+    {
+      "id": "demo-burgas-cba-1",
+      "brand": "CBA",
+      "city": "Burgas",
+      "latitude": 42.496,
+      "longitude": 27.452,
+      "osm_id": 940011,
+      "category": "food"
+    },
+    {
+      "id": "demo-sofia-como-1",
+      "brand": "COMO",
+      "city": "Sofia",
+      "latitude": 42.691,
+      "longitude": 23.313,
+      "osm_id": 940012,
+      "category": "home"
+    },
+    {
+      "id": "demo-sofia-decathlon-1",
+      "brand": "Decathlon",
+      "city": "Sofia",
+      "latitude": 42.694,
+      "longitude": 23.313,
+      "osm_id": 940013,
+      "category": "sport"
+    },
+    {
+      "id": "demo-plovdiv-fantastico-1",
+      "brand": "Fantastico",
+      "city": "Plovdiv",
+      "latitude": 42.14,
+      "longitude": 24.742,
+      "osm_id": 940014,
+      "category": "food"
+    },
+    {
+      "id": "demo-sofia-fantastico-1",
+      "brand": "Fantastico",
+      "city": "Sofia",
+      "latitude": 42.7,
+      "longitude": 23.313,
+      "osm_id": 940015,
+      "category": "food"
+    },
+    {
+      "id": "demo-plovdiv-gstroy-1",
+      "brand": "GStroy",
+      "city": "Plovdiv",
+      "latitude": 42.146,
+      "longitude": 24.742,
+      "osm_id": 940016,
+      "category": "diy"
+    },
+    {
+      "id": "demo-sofia-gstroy-1",
+      "brand": "GStroy",
+      "city": "Sofia",
+      "latitude": 42.706,
+      "longitude": 23.313,
+      "osm_id": 940017,
+      "category": "diy"
+    },
+    {
+      "id": "demo-varna-gstroy-1",
+      "brand": "GStroy",
+      "city": "Varna",
+      "latitude": 43.227,
+      "longitude": 27.902,
+      "osm_id": 940018,
+      "category": "diy"
+    },
+    {
+      "id": "demo-sofia-hit-1",
+      "brand": "HIT",
+      "city": "Sofia",
+      "latitude": 42.685,
+      "longitude": 23.317,
+      "osm_id": 940019,
+      "category": "food"
+    },
+    {
+      "id": "demo-sofia-ikea-1",
+      "brand": "IKEA",
+      "city": "Sofia",
+      "latitude": 42.688,
+      "longitude": 23.317,
+      "osm_id": 940020,
+      "category": "home"
+    },
+    {
+      "id": "demo-burgas-inhouse-1",
+      "brand": "InHouse",
+      "city": "Burgas",
+      "latitude": 42.499,
+      "longitude": 27.456,
+      "osm_id": 940021,
+      "category": "home"
+    },
+    {
+      "id": "demo-sofia-inhouse-1",
+      "brand": "InHouse",
+      "city": "Sofia",
+      "latitude": 42.694,
+      "longitude": 23.317,
+      "osm_id": 940022,
+      "category": "home"
+    },
+    {
+      "id": "demo-plovdiv-intermarket-1",
+      "brand": "InterMarket",
+      "city": "Plovdiv",
+      "latitude": 42.14,
+      "longitude": 24.746,
+      "osm_id": 940023,
+      "category": "food"
+    },
+    {
+      "id": "demo-varna-intermarket-1",
+      "brand": "InterMarket",
+      "city": "Varna",
+      "latitude": 43.218,
+      "longitude": 27.906,
+      "osm_id": 940024,
+      "category": "food"
+    },
+    {
+      "id": "demo-burgas-jysk-1",
+      "brand": "JYSK",
+      "city": "Burgas",
+      "latitude": 42.511,
+      "longitude": 27.456,
+      "osm_id": 940025,
+      "category": "home"
+    },
+    {
+      "id": "demo-plovdiv-jysk-1",
+      "brand": "JYSK",
+      "city": "Plovdiv",
+      "latitude": 42.149,
+      "longitude": 24.746,
+      "osm_id": 940026,
+      "category": "home"
+    },
+    {
+      "id": "demo-sofia-jysk-1",
+      "brand": "JYSK",
+      "city": "Sofia",
+      "latitude": 42.709,
+      "longitude": 23.317,
+      "osm_id": 940027,
+      "category": "home"
+    },
+    {
+      "id": "demo-varna-jysk-1",
+      "brand": "JYSK",
+      "city": "Varna",
+      "latitude": 43.203,
+      "longitude": 27.91,
+      "osm_id": 940028,
+      "category": "home"
+    },
+    {
+      "id": "demo-burgas-kaufland-1",
+      "brand": "Kaufland",
+      "city": "Burgas",
+      "latitude": 42.496,
+      "longitude": 27.46,
+      "osm_id": 940029,
+      "category": "food"
+    },
+    {
+      "id": "demo-plovdiv-kaufland-1",
+      "brand": "Kaufland",
+      "city": "Plovdiv",
+      "latitude": 42.134,
+      "longitude": 24.75,
+      "osm_id": 940030,
+      "category": "food"
+    },
+    {
+      "id": "demo-sofia-kaufland-1",
+      "brand": "Kaufland",
+      "city": "Sofia",
+      "latitude": 42.694,
+      "longitude": 23.321,
+      "osm_id": 940031,
+      "category": "food"
+    },
+    {
+      "id": "demo-varna-kaufland-1",
+      "brand": "Kaufland",
+      "city": "Varna",
+      "latitude": 43.215,
+      "longitude": 27.91,
+      "osm_id": 940032,
+      "category": "food"
+    },
+    {
+      "id": "demo-burgas-lidl-1",
+      "brand": "Lidl",
+      "city": "Burgas",
+      "latitude": 42.508,
+      "longitude": 27.46,
+      "osm_id": 940033,
+      "category": "food"
+    },
+    {
+      "id": "demo-plovdiv-lidl-1",
+      "brand": "Lidl",
+      "city": "Plovdiv",
+      "latitude": 42.146,
+      "longitude": 24.75,
+      "osm_id": 940034,
+      "category": "food"
+    },
+    {
+      "id": "demo-sofia-lidl-1",
+      "brand": "Lidl",
+      "city": "Sofia",
+      "latitude": 42.706,
+      "longitude": 23.321,
+      "osm_id": 940035,
+      "category": "food"
+    },
+    {
+      "id": "demo-varna-lidl-1",
+      "brand": "Lidl",
+      "city": "Varna",
+      "latitude": 43.227,
+      "longitude": 27.91,
+      "osm_id": 940036,
+      "category": "food"
+    },
+    {
+      "id": "demo-burgas-lilidrogerie-1",
+      "brand": "Lili Drogerie",
+      "city": "Burgas",
+      "latitude": 42.493,
+      "longitude": 27.464,
+      "osm_id": 940037,
+      "category": "drogerie"
+    },
+    {
+      "id": "demo-plovdiv-lilidrogerie-1",
+      "brand": "Lili Drogerie",
+      "city": "Plovdiv",
+      "latitude": 42.131,
+      "longitude": 24.754,
+      "osm_id": 940038,
+      "category": "drogerie"
+    },
+    {
+      "id": "demo-sofia-lilidrogerie-1",
+      "brand": "Lili Drogerie",
+      "city": "Sofia",
+      "latitude": 42.691,
+      "longitude": 23.325,
+      "osm_id": 940039,
+      "category": "drogerie"
+    },
+    {
+      "id": "demo-varna-lilidrogerie-1",
+      "brand": "Lili Drogerie",
+      "city": "Varna",
+      "latitude": 43.212,
+      "longitude": 27.914,
+      "osm_id": 940040,
+      "category": "drogerie"
+    },
+    {
+      "id": "demo-burgas-masterhaus-1",
+      "brand": "Masterhaus",
+      "city": "Burgas",
+      "latitude": 42.505,
+      "longitude": 27.464,
+      "osm_id": 940041,
+      "category": "diy"
+    },
+    {
+      "id": "demo-plovdiv-masterhaus-1",
+      "brand": "Masterhaus",
+      "city": "Plovdiv",
+      "latitude": 42.143,
+      "longitude": 24.754,
+      "osm_id": 940042,
+      "category": "diy"
+    },
+    {
+      "id": "demo-sofia-masterhaus-1",
+      "brand": "Masterhaus",
+      "city": "Sofia",
+      "latitude": 42.703,
+      "longitude": 23.325,
+      "osm_id": 940043,
+      "category": "diy"
+    },
+    {
+      "id": "demo-varna-masterhaus-1",
+      "brand": "Masterhaus",
+      "city": "Varna",
+      "latitude": 43.224,
+      "longitude": 27.914,
+      "osm_id": 940044,
+      "category": "diy"
+    },
+    {
+      "id": "demo-burgas-maxxmart-1",
+      "brand": "Maxxmart",
+      "city": "Burgas",
+      "latitude": 42.517,
+      "longitude": 27.464,
+      "osm_id": 940045,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-plovdiv-maxxmart-1",
+      "brand": "Maxxmart",
+      "city": "Plovdiv",
+      "latitude": 42.128,
+      "longitude": 24.758,
+      "osm_id": 940046,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-sofia-maxxmart-1",
+      "brand": "Maxxmart",
+      "city": "Sofia",
+      "latitude": 42.688,
+      "longitude": 23.329,
+      "osm_id": 940047,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-varna-maxxmart-1",
+      "brand": "Maxxmart",
+      "city": "Varna",
+      "latitude": 43.209,
+      "longitude": 27.918,
+      "osm_id": 940048,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-sofia-office1-1",
+      "brand": "Office 1",
+      "city": "Sofia",
+      "latitude": 42.694,
+      "longitude": 23.329,
+      "osm_id": 940049,
+      "category": "office"
+    },
+    {
+      "id": "demo-burgas-praktiker-1",
+      "brand": "Praktiker",
+      "city": "Burgas",
+      "latitude": 42.505,
+      "longitude": 27.468,
+      "osm_id": 940050,
+      "category": "diy"
+    },
+    {
+      "id": "demo-plovdiv-praktiker-1",
+      "brand": "Praktiker",
+      "city": "Plovdiv",
+      "latitude": 42.143,
+      "longitude": 24.758,
+      "osm_id": 940051,
+      "category": "diy"
+    },
+    {
+      "id": "demo-sofia-praktiker-1",
+      "brand": "Praktiker",
+      "city": "Sofia",
+      "latitude": 42.703,
+      "longitude": 23.329,
+      "osm_id": 940052,
+      "category": "diy"
+    },
+    {
+      "id": "demo-varna-praktiker-1",
+      "brand": "Praktiker",
+      "city": "Varna",
+      "latitude": 43.224,
+      "longitude": 27.918,
+      "osm_id": 940053,
+      "category": "diy"
+    },
+    {
+      "id": "demo-burgas-praktis-1",
+      "brand": "Praktis",
+      "city": "Burgas",
+      "latitude": 42.517,
+      "longitude": 27.468,
+      "osm_id": 940054,
+      "category": "diy"
+    },
+    {
+      "id": "demo-plovdiv-praktis-1",
+      "brand": "Praktis",
+      "city": "Plovdiv",
+      "latitude": 42.128,
+      "longitude": 24.762,
+      "osm_id": 940055,
+      "category": "diy"
+    },
+    {
+      "id": "demo-sofia-praktis-1",
+      "brand": "Praktis",
+      "city": "Sofia",
+      "latitude": 42.688,
+      "longitude": 23.333,
+      "osm_id": 940056,
+      "category": "diy"
+    },
+    {
+      "id": "demo-varna-praktis-1",
+      "brand": "Praktis",
+      "city": "Varna",
+      "latitude": 43.209,
+      "longitude": 27.922,
+      "osm_id": 940057,
+      "category": "diy"
+    },
+    {
+      "id": "demo-burgas-rila-1",
+      "brand": "Rila",
+      "city": "Burgas",
+      "latitude": 42.502,
+      "longitude": 27.472,
+      "osm_id": 940058,
+      "category": "diy"
+    },
+    {
+      "id": "demo-plovdiv-rila-1",
+      "brand": "Rila",
+      "city": "Plovdiv",
+      "latitude": 42.14,
+      "longitude": 24.762,
+      "osm_id": 940059,
+      "category": "diy"
+    },
+    {
+      "id": "demo-sofia-rila-1",
+      "brand": "Rila",
+      "city": "Sofia",
+      "latitude": 42.7,
+      "longitude": 23.333,
+      "osm_id": 940060,
+      "category": "diy"
+    },
+    {
+      "id": "demo-varna-rila-1",
+      "brand": "Rila",
+      "city": "Varna",
+      "latitude": 43.221,
+      "longitude": 27.922,
+      "osm_id": 940061,
+      "category": "diy"
+    },
+    {
+      "id": "demo-plovdiv-slanchevilachi-1",
+      "brand": "Slanchevi Lachi",
+      "city": "Plovdiv",
+      "latitude": 42.149,
+      "longitude": 24.762,
+      "osm_id": 940062,
+      "category": "food"
+    },
+    {
+      "id": "demo-sofia-slanchevilachi-1",
+      "brand": "Slanchevi Lachi",
+      "city": "Sofia",
+      "latitude": 42.709,
+      "longitude": 23.333,
+      "osm_id": 940063,
+      "category": "food"
+    },
+    {
+      "id": "demo-plovdiv-stop4eto-1",
+      "brand": "Stop4eto",
+      "city": "Plovdiv",
+      "latitude": 42.128,
+      "longitude": 24.738,
+      "osm_id": 940064,
+      "category": "food"
+    },
+    {
+      "id": "demo-sofia-stop4eto-1",
+      "brand": "Stop4eto",
+      "city": "Sofia",
+      "latitude": 42.688,
+      "longitude": 23.309,
+      "osm_id": 940065,
+      "category": "food"
+    },
+    {
+      "id": "demo-burgas-tmarket-1",
+      "brand": "T-Market",
+      "city": "Burgas",
+      "latitude": 42.499,
+      "longitude": 27.448,
+      "osm_id": 940066,
+      "category": "food"
+    },
+    {
+      "id": "demo-plovdiv-tmarket-1",
+      "brand": "T-Market",
+      "city": "Plovdiv",
+      "latitude": 42.137,
+      "longitude": 24.738,
+      "osm_id": 940067,
+      "category": "food"
+    },
+    {
+      "id": "demo-sofia-tmarket-1",
+      "brand": "T-Market",
+      "city": "Sofia",
+      "latitude": 42.697,
+      "longitude": 23.309,
+      "osm_id": 940068,
+      "category": "food"
+    },
+    {
+      "id": "demo-varna-tmarket-1",
+      "brand": "T-Market",
+      "city": "Varna",
+      "latitude": 43.218,
+      "longitude": 27.898,
+      "osm_id": 940069,
+      "category": "food"
+    },
+    {
+      "id": "demo-burgas-tedi-1",
+      "brand": "TEDi",
+      "city": "Burgas",
+      "latitude": 42.511,
+      "longitude": 27.448,
+      "osm_id": 940070,
+      "category": "variety"
+    },
+    {
+      "id": "demo-sofia-tedi-1",
+      "brand": "TEDi",
+      "city": "Sofia",
+      "latitude": 42.706,
+      "longitude": 23.309,
+      "osm_id": 940071,
+      "category": "variety"
+    },
+    {
+      "id": "demo-sofia-temax-1",
+      "brand": "TeMax",
+      "city": "Sofia",
+      "latitude": 42.709,
+      "longitude": 23.309,
+      "osm_id": 940072,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-varna-temax-1",
+      "brand": "TeMax",
+      "city": "Varna",
+      "latitude": 43.203,
+      "longitude": 27.902,
+      "osm_id": 940073,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-burgas-technomarket-1",
+      "brand": "Technomarket",
+      "city": "Burgas",
+      "latitude": 42.496,
+      "longitude": 27.452,
+      "osm_id": 940074,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-plovdiv-technomarket-1",
+      "brand": "Technomarket",
+      "city": "Plovdiv",
+      "latitude": 42.134,
+      "longitude": 24.742,
+      "osm_id": 940075,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-sofia-technomarket-1",
+      "brand": "Technomarket",
+      "city": "Sofia",
+      "latitude": 42.694,
+      "longitude": 23.313,
+      "osm_id": 940076,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-varna-technomarket-1",
+      "brand": "Technomarket",
+      "city": "Varna",
+      "latitude": 43.215,
+      "longitude": 27.902,
+      "osm_id": 940077,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-burgas-technopolis-1",
+      "brand": "Technopolis",
+      "city": "Burgas",
+      "latitude": 42.508,
+      "longitude": 27.452,
+      "osm_id": 940078,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-plovdiv-technopolis-1",
+      "brand": "Technopolis",
+      "city": "Plovdiv",
+      "latitude": 42.146,
+      "longitude": 24.742,
+      "osm_id": 940079,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-sofia-technopolis-1",
+      "brand": "Technopolis",
+      "city": "Sofia",
+      "latitude": 42.706,
+      "longitude": 23.313,
+      "osm_id": 940080,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-varna-technopolis-1",
+      "brand": "Technopolis",
+      "city": "Varna",
+      "latitude": 43.227,
+      "longitude": 27.902,
+      "osm_id": 940081,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-burgas-zhanet-1",
+      "brand": "Zhanet",
+      "city": "Burgas",
+      "latitude": 42.493,
+      "longitude": 27.456,
+      "osm_id": 940082,
+      "category": "food"
+    },
+    {
+      "id": "demo-burgas-zora-1",
+      "brand": "Zora",
+      "city": "Burgas",
+      "latitude": 42.496,
+      "longitude": 27.456,
+      "osm_id": 940083,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-plovdiv-zora-1",
+      "brand": "Zora",
+      "city": "Plovdiv",
+      "latitude": 42.134,
+      "longitude": 24.746,
+      "osm_id": 940084,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-sofia-zora-1",
+      "brand": "Zora",
+      "city": "Sofia",
+      "latitude": 42.694,
+      "longitude": 23.317,
+      "osm_id": 940085,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-varna-zora-1",
+      "brand": "Zora",
+      "city": "Varna",
+      "latitude": 43.215,
+      "longitude": 27.906,
+      "osm_id": 940086,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-sofia-techmart-1",
+      "brand": "Techmart",
+      "city": "Sofia",
+      "latitude": 42.701,
+      "longitude": 23.3252,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-plovdiv-techmart-1",
+      "brand": "Techmart",
+      "city": "Plovdiv",
+      "latitude": 42.1396,
+      "longitude": 24.7495,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-varna-techmart-1",
+      "brand": "Techmart",
+      "city": "Varna",
+      "latitude": 43.2178,
+      "longitude": 27.9184,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-burgas-techmart-1",
+      "brand": "Techmart",
+      "city": "Burgas",
+      "latitude": 42.5055,
+      "longitude": 27.4633,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-sofia-technomix-1",
+      "brand": "Technomix",
+      "city": "Sofia",
+      "latitude": 42.7026,
+      "longitude": 23.3268,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-plovdiv-technomix-1",
+      "brand": "Technomix",
+      "city": "Plovdiv",
+      "latitude": 42.1373,
+      "longitude": 24.7472,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-varna-technomix-1",
+      "brand": "Technomix",
+      "city": "Varna",
+      "latitude": 43.2141,
+      "longitude": 27.9147,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-burgas-technomix-1",
+      "brand": "Technomix",
+      "city": "Burgas",
+      "latitude": 42.5071,
+      "longitude": 27.4649,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-sofia-interserviz-1",
+      "brand": "Interserviz Uzunovi",
+      "city": "Sofia",
+      "latitude": 42.7013,
+      "longitude": 23.3255,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-plovdiv-interserviz-1",
+      "brand": "Interserviz Uzunovi",
+      "city": "Plovdiv",
+      "latitude": 42.1379,
+      "longitude": 24.7478,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-varna-interserviz-1",
+      "brand": "Interserviz Uzunovi",
+      "city": "Varna",
+      "latitude": 43.2141,
+      "longitude": 27.9147,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-burgas-interserviz-1",
+      "brand": "Interserviz Uzunovi",
+      "city": "Burgas",
+      "latitude": 42.5077,
+      "longitude": 27.4655,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-plovdiv-temax-1",
+      "brand": "TeMax",
+      "city": "Plovdiv",
+      "latitude": 42.1373,
+      "longitude": 24.7472,
+      "osm_id": null,
+      "category": "electronics"
+    },
+    {
+      "id": "demo-burgas-temax-1",
+      "brand": "TeMax",
+      "city": "Burgas",
+      "latitude": 42.5058,
+      "longitude": 27.4636,
+      "osm_id": null,
+      "category": "electronics"
+    }
+  ]
+}

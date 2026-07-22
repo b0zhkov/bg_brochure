@@ -1,0 +1,19 @@
+[Unit]
+Description=bg-brochure 3-pass broshura ingest (food + electronics + quarantine)
+After=network-online.target postgresql.service docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/bg-brochure
+Environment=PATH=%h/.local/bin:%h/bg-brochure/.venv/bin:/usr/bin
+EnvironmentFile=-%h/.openclaw/bg-brochure.env
+Environment=BG_BROCHURE_EMBED_BACKEND=local
+Environment=BG_BROCHURE_EMBED_URL=http://127.0.0.1:8765
+# Prefer warm embed server when available
+ExecStart=%h/bg-brochure/deploy/run-broshura-ingest.sh
+Nice=10
+TimeoutStartSec=7200
+
+[Install]
+WantedBy=default.target

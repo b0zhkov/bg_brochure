@@ -1,0 +1,36 @@
+{
+  "stores": [
+    {
+      "id": "osm-node-demo-lidl-1",
+      "brand": "Lidl",
+      "city": "Sofia",
+      "latitude": 42.6970,
+      "longitude": 23.3210,
+      "osm_id": 900001
+    },
+    {
+      "id": "osm-node-demo-kaufland-1",
+      "brand": "Kaufland",
+      "city": "Sofia",
+      "latitude": 42.6900,
+      "longitude": 23.3300,
+      "osm_id": 900002
+    },
+    {
+      "id": "osm-node-demo-billa-1",
+      "brand": "Billa",
+      "city": "Sofia",
+      "latitude": 42.7050,
+      "longitude": 23.3100,
+      "osm_id": 900003
+    },
+    {
+      "id": "osm-node-demo-lidl-2",
+      "brand": "Lidl",
+      "city": "Sofia",
+      "latitude": 42.7200,
+      "longitude": 23.3500,
+      "osm_id": 900004
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+[Unit]
+Description=bg-brochure warm embedding HTTP server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/bozhkov/bg-brochure
+Environment=PATH=/home/bozhkov/.local/bin:/home/bozhkov/bg-brochure/.venv/bin:/usr/bin
+Environment=BG_BROCHURE_EMBED_BACKEND=local
+Environment=HOME=/home/bozhkov
+# Bind only localhost — keeps SentenceTransformer warm across CLI processes
+ExecStart=/home/bozhkov/bg-brochure/.venv/bin/bg-brochure-embed-server --host 127.0.0.1 --port 8765 --preload
+Restart=on-failure
+RestartSec=5
+MemoryMax=3G
+
+[Install]
+WantedBy=default.target
