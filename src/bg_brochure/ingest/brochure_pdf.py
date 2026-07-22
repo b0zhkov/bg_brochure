@@ -53,10 +53,31 @@ _PRICE_TOKEN = re.compile(
     re.IGNORECASE,
 )
 _LINE_NOISE = re.compile(
-    r"^(page|стр\.?|www\.|http|tel|телефон|адрес|валидн|promo|промо\s*код)\b",
+    r"^(page|стр\.?|www\.|http|tel|телефон|адрес|валидн|promo|промо\s*код|"
+    r"акция|цена\s+за|по-евтино|lidl\s+plus|оп\s*цена|фантастичн|"
+    r"упон|супер\s*цена|само\s*днес|виж\s+още)\b",
     re.I,
 )
 _PRODUCTISH = re.compile(r"[A-Za-zА-Яа-яЁёІі]{3,}")
+# Reject unit-only / promo-chrome "product" titles after pairing
+_JUNK_PRODUCT = re.compile(
+    r"(?ix)^("
+    r"акция(\s*-\d+%?)?"
+    r"|цена(\s+за\b.*)?"
+    r"|по-евтино"
+    r"|с?\s*lidl\s+plus"
+    r"|оп\s*цена\d*"
+    r"|в\s+гр\.\s*.*"
+    r"|гр\.\s*.*"
+    r"|\d+\s*(g|ml|kg|л|бр\.?)\s*/?\s*опаковка"
+    r"|\d+\s*x\s*\d+\s*(g|ml|kg).*"
+    r"|\d+\s*бр\.?\s*/?\s*опаковка"
+    r"|l/опаковка"
+    r"|%?\s*(алк|масленост)\.?"
+    r"|упон|фантастични"
+    r"|page\s*\d*|страница\s*\d*"
+    r")$"
+)
 
 
 @dataclass
@@ -146,6 +167,25 @@ def _clean_product_line(line: str) -> str:
     return text
 
 
+def _looks_like_product_title(product: str) -> bool:
+    """Reject flyer chrome / unit lines masquerading as products."""
+    if len(product) < 5 or not _PRODUCTISH.search(product):
+        return False
+    if _JUNK_PRODUCT.match(product) or _JUNK_PRODUCT.match(product.casefold()):
+        return False
+    # Internal layout codes from Kaufland/Lidl digital PDFs
+    if re.search(r"KW\d+|LFT-|S\d+-BG|_R-\d{3,}", product, re.I):
+        return False
+    if re.search(r"понеделник|заслужава\s+си|различни\s+видове", product, re.I):
+        return False
+    if re.search(r"card\s*-?\s*\d+%|гаранци", product, re.I):
+        return False
+    letters = re.findall(r"[A-Za-zА-Яа-яЁёІі]{3,}", product)
+    if len(letters) < 1:
+        return False
+    return True
+
+
 def parse_offers_from_page_text(
     page_text: str,
     *,
@@ -172,7 +212,7 @@ def parse_offers_from_page_text(
             continue
 
         product = _clean_product_line(line)
-        if len(product) < 3 or not _PRODUCTISH.search(product):
+        if not _looks_like_product_title(product):
             for back in range(1, 4):
                 if index - back < 0:
                     break
@@ -180,10 +220,10 @@ def parse_offers_from_page_text(
                 if _LINE_NOISE.match(prev) or _PRICE_TOKEN.search(prev):
                     continue
                 candidate = _clean_product_line(prev)
-                if len(candidate) >= 3 and _PRODUCTISH.search(candidate):
+                if _looks_like_product_title(candidate):
                     product = candidate
                     break
-        if len(product) < 3 or not _PRODUCTISH.search(product):
+        if not _looks_like_product_title(product):
             continue
 
         price = min(parsed_prices)
