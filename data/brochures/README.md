@@ -67,11 +67,24 @@ Then you need OCR on the PC (future) or fill via `цени:` / drafts.
 
 Always review `data/brochures/extracted/*.json` if numbers look wrong.
 
+## Automated PDF download (daily, direct-link chains only)
+
+`deploy/run-broshura-ingest.sh` now also runs `bg-brochure-download-brochures`
+before the extract/ingest step, checking each chain's flyer landing page over
+plain HTTP (no browser) and downloading a new PDF into `raw/{chain}/` when
+found (dedup'd by SHA-256 in `data/raw/brochure-download-state.json`).
+
+Current coverage lives in `BROCHURE_DOWNLOAD_SOURCES` in
+`src/bg_brochure/constants.py` — check it for the up-to-date per-chain status.
+As of this writing only **TeMax** exposes a static PDF link; Lidl/Kaufland
+(JS flipbook SPA), Billa (client-rendered), T-Market/Zora (bot-protected),
+and Technomarket/Technopolis (async on-demand PDF generation) are disabled
+there with a `note` explaining why, and still rely on manual drop / OCR below.
+
 ## Future (not built yet — your next design topics)
 
 | Topic | Direction |
 |-------|-----------|
-| Automate PDF supply | Download scripts / email / Drive / rclone sync into `raw/{chain}/` |
 | Member-card prices | Store `price_member_bgn` (or dual offers) + answer note “с карта”; rank can prefer public or show both |
 | Better baselines (other stores) | Keep using flyer list prices when present; later eBag/Wolt/API or non-promo scrapes into `baseline_prices` |
 | OCR for scans | PC vision / Docling → same extracted JSON schema, then ingest |

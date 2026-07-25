@@ -398,6 +398,95 @@ BROSHURA_CHAIN_START_PATHS: dict[str, tuple[str, ...]] = {
         "/i/28",  # Мебели
     ),
 }
+
+# --- Brochure PDF auto-download (direct-link chains only) ---
+# One entry per chain landing page. `chain` matches the folder names in
+# brochure_pdf.CHAIN_FOLDER_MAP. `mode` "direct_pdf" scrapes a static
+# <a href="*.pdf"> link with `pdf_link_pattern`; "poll_generate" chains are
+# async on-demand PDF generators and are not implemented yet (always
+# skipped). Disabled entries are kept here (not deleted) so current
+# per-chain coverage/gaps stay visible in one place — see
+# data/brochures/README.md.
+BROCHURE_DOWNLOAD_STATE_RELATIVE_PATH: str = "data/raw/brochure-download-state.json"
+BROCHURE_DOWNLOAD_REPORT_RELATIVE_PATH: str = "data/raw/brochure-download-last.json"
+BROCHURE_DOWNLOAD_SOURCES: tuple[dict[str, object], ...] = (
+    {
+        "chain": "temax",
+        "page_url": "https://temax.bg/broshura",
+        "mode": "direct_pdf",
+        "pdf_link_pattern": r'href="([^"]+\.pdf)"',
+        "enabled": True,
+        "note": "",
+    },
+    {
+        "chain": "technomarket",
+        "page_url": (
+            "https://www.broshura.bg/brochure/whitelabel"
+            "?whitelabel-client=tehnomarket-1"
+        ),
+        "mode": "poll_generate",
+        "pdf_link_pattern": r'href="([^"]+\.pdf)"',
+        "enabled": False,
+        "note": "dynamic PDF generation, endpoint not yet captured",
+    },
+    {
+        "chain": "technopolis",
+        "page_url": "https://ad.technopolis.bg/broshura/",
+        "mode": "poll_generate",
+        "pdf_link_pattern": r'href="([^"]+\.pdf)"',
+        "enabled": False,
+        "note": "dynamic PDF generation, endpoint not yet captured",
+    },
+    {
+        "chain": "lidl",
+        "page_url": "https://www.lidl.bg/c/broshura/s10020060",
+        "mode": "direct_pdf",
+        "pdf_link_pattern": r'href="([^"]+\.pdf)"',
+        "enabled": False,
+        "note": "leaflets.schwarz SPA, no static PDF",
+    },
+    {
+        "chain": "kaufland",
+        "page_url": "https://www.kaufland.bg/broshuri.html",
+        "mode": "direct_pdf",
+        "pdf_link_pattern": r'href="([^"]+\.pdf)"',
+        "enabled": False,
+        "note": "leaflets.schwarz SPA, no static PDF",
+    },
+    {
+        "chain": "billa",
+        "page_url": "https://www.billa.bg/promocii/sedmichna-broshura",
+        "mode": "direct_pdf",
+        "pdf_link_pattern": r'href="([^"]+\.pdf)"',
+        "enabled": False,
+        "note": "client-rendered, no static PDF found",
+    },
+    {
+        "chain": "fantastico",
+        "page_url": "https://www.fantastico.bg/special-offers",
+        "mode": "direct_pdf",
+        "pdf_link_pattern": r'href="([^"]+\.pdf)"',
+        "enabled": False,
+        "note": "sub-page is a thin JS shell, unconfirmed",
+    },
+    {
+        "chain": "t-market",
+        "page_url": "https://tmarket.bg/page/active-brochures",
+        "mode": "direct_pdf",
+        "pdf_link_pattern": r'href="([^"]+\.pdf)"',
+        "enabled": False,
+        "note": "HTTP 403, bot-protected",
+    },
+    {
+        "chain": "zora",
+        "page_url": "https://zora.bg/page/broshura-2",
+        "mode": "direct_pdf",
+        "pdf_link_pattern": r'href="([^"]+\.pdf)"',
+        "enabled": False,
+        "note": "HTTP 403, bot-protected",
+    },
+)
+
 # Electronics specialist hubs for dedicated tech ingest pass
 BROSHURA_ELECTRONICS_CHAINS: tuple[str, ...] = (
     "technopolis",

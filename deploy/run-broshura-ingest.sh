@@ -34,6 +34,13 @@ if [[ "${BG_BROCHURE_INGEST_INBOX_FIRST:-1}" == "1" ]]; then
   bg-brochure-ingest --from-inbox-dir --format json 2>/dev/null || true
 fi
 
+# Download any new direct-link chain flyer PDFs (writes
+# data/raw/brochure-download-last.json), then extract + ingest them.
+# Non-fatal — most chains are still manual-drop; see constants.py
+# BROCHURE_DOWNLOAD_SOURCES for current per-chain coverage.
+bg-brochure-download-brochures --format text || true
+bg-brochure-brochures --ingest --embed --move-processed --format text || true
+
 # Pass 1: all retail domains
 bg-brochure-ingest \
   --source broshura \

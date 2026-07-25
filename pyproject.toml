@@ -45,6 +45,7 @@ bg-brochure-eval = "bg_brochure.cli.eval_cli:main"
 bg-brochure-seeds = "bg_brochure.cli.seeds_cli:main"
 bg-brochure-admin-prices = "bg_brochure.cli.admin_prices_cli:main"
 bg-brochure-brochures = "bg_brochure.cli.brochures_cli:main"
+bg-brochure-download-brochures = "bg_brochure.cli.download_brochures_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

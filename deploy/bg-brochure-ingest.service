@@ -1,5 +1,5 @@
 [Unit]
-Description=bg-brochure 3-pass broshura ingest (food + electronics + quarantine)
+Description=bg-brochure nightly refresh: brochure PDF download + 3-pass broshura ingest (food + electronics + quarantine)
 After=network-online.target postgresql.service docker.service
 Wants=network-online.target
 
