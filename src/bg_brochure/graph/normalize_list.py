@@ -77,12 +77,17 @@ _PRICE_LEAD_IN = re.compile(
     r"^\s*("
     r"списък\s*:|"
     r"искам\s*:|"
-    r"трябва\s+ми\s*:|"
+    r"трябва\s+ми\s*:?|"
+    r"нужен\s+ми\s+е\s*:?|нужна\s+ми\s+е\s*:?|"
     r"list\s*:|"
     r"need\s*:|"
     # «къде (мога) (да) (си) купя/взема/намеря …» — flexible verb phrasing
     r"къде\s+(?:мога\s+да\s+|да\s+)?(?:си\s+)?(?:купя|взема|намеря)|"
+    # «(аз) (си) търся …» / «искам да (си) купя/намеря …» — first-person intent
+    r"(?:аз\s+)?(?:си\s+)?търся|"
+    r"искам\s+да\s+(?:си\s+)?(?:купя|намеря|взема)|"
     r"where\s+can\s+i\s+(?:find|buy|get)|"
+    r"i(?:'m|\s+am)\s+(?:looking|searching)\s+for|"
     r"cheapest"
     r")\s*",
     re.IGNORECASE | re.UNICODE,
@@ -462,10 +467,22 @@ def normalize_shopping_list(user_input: str) -> list[dict[str, Any]]:
     if json_items is not None:
         return json_items
 
+    from bg_brochure.graph.translit import looks_latin_bulgarian, transliterate_bg
+
+    text = user_input
+    was_transliterated = False
+    if looks_latin_bulgarian(text):
+        text = transliterate_bg(text)
+        was_transliterated = True
+
     items: list[dict[str, Any]] = []
-    for fragment in split_list_fragments(user_input):
+    for fragment in split_list_fragments(text):
         item = parse_fragment_to_item(fragment)
         if item is not None:
+            if was_transliterated:
+                # Best-effort decode — confirm with the user before ranking
+                # (see graph/ui_hints.py confirm_product stage).
+                item["needs_confirmation"] = True
             items.append(item)
     return items
 

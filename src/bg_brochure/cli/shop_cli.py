@@ -34,6 +34,7 @@ from bg_brochure.graph.ui_hints import (
     CALLBACK_ADD,
     CALLBACK_CANCEL,
     CALLBACK_CONFIRM,
+    CALLBACK_CONFIRM_PRODUCT_NO,
     CALLBACK_DIRECTIONS,
     CALLBACK_EDIT,
     CALLBACK_NEED_LOCATION,
@@ -248,6 +249,7 @@ def apply_callback(
         "needs_location": False,
         "edit_mode": False,
         "add_mode": False,
+        "reenter_product_mode": False,
         "city_set": None,
         "callback": callback,
     }
@@ -284,6 +286,8 @@ def apply_callback(
         result["edit_mode"] = True
     elif low == CALLBACK_ADD.casefold():
         result["add_mode"] = True
+    elif low == CALLBACK_CONFIRM_PRODUCT_NO.casefold():
+        result["reenter_product_mode"] = True
     elif low == CALLBACK_SPLIT.casefold():
         result["confirmed"] = True
         result["mode"] = "split"
@@ -716,6 +720,39 @@ def run_shop_cli(argv: list[str] | None = None) -> int:
                     op["stage"] = "confirm"
                     return emit(payload, args)
 
+            if (
+                not callback
+                and message
+                and session_stage == "reenter_product"
+                and not args.list_json
+            ):
+                words = message.strip().split()
+                if not (1 <= len(words) <= 3):
+                    payload = {
+                        "ok": True,
+                        "stage": "reenter_product",
+                        "final_answer": (
+                            "Само 1–3 думи, моля (напр. „кафе на зърна“). "
+                            "Опитай пак."
+                        ),
+                        "city": city,
+                        "user_id": peer_id,
+                        "shopping_list": [],
+                        "ui_hints": {
+                            "stage": "reenter_product",
+                            "presentation": None,
+                        },
+                    }
+                    _save(msg=message, items=[], stage="reenter_product")
+                    op["outcome"] = "reenter_product_bad_length"
+                    return emit(payload, args)
+                # Clean, user-typed name — trust it, rank directly (no
+                # further confirm_product loop; that's what "Не" was for).
+                shopping_list = [
+                    {"name": message.strip(), "quantity": 1.0, "preferred_unit": None}
+                ]
+                cb["confirmed"] = True
+
             if cb.get("abort"):
                 payload = {
                     "ok": True,
@@ -789,6 +826,32 @@ def run_shop_cli(argv: list[str] | None = None) -> int:
                     stage="add_item",
                 )
                 op["outcome"] = "add_item"
+                return emit(payload, args)
+
+            if cb.get("reenter_product_mode"):
+                payload = {
+                    "ok": True,
+                    "stage": "reenter_product",
+                    "final_answer": (
+                        "Добре — напиши само продукта, кратко (1–3 думи), "
+                        "напр. „кафе на зърна“."
+                    ),
+                    "city": city,
+                    "user_id": peer_id,
+                    "shopping_list": [],
+                    "ui_hints": {"stage": "reenter_product", "presentation": None},
+                    "agent_instructions": (
+                        "User will retype a short product name (max 3 words). "
+                        "On next free-text message, re-run bg-brochure-shop "
+                        "(session stage=reenter_product ranks it directly)."
+                    ),
+                }
+                _save(
+                    msg=message or str(session.get("message") or ""),
+                    items=[],
+                    stage="reenter_product",
+                )
+                op["outcome"] = "reenter_product"
                 return emit(payload, args)
 
             if cb.get("needs_location") and (lat is None or lon is None):

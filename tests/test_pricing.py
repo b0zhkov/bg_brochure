@@ -8,6 +8,7 @@ from bg_brochure.models.offers import BaselinePrice, ProductOffer
 from bg_brochure.models.shopping import ShoppingItem
 from bg_brochure.ranking.pricing import (
     effective_line_cost,
+    offer_source_preference,
     select_baseline_for_item,
     select_best_offer_for_item,
 )
@@ -36,6 +37,58 @@ def test_select_best_offer_picks_lowest_unit_price() -> None:
     selected = select_best_offer_for_item(item, [pricier, cheaper])
     assert selected is not None
     assert selected.price_bgn == 2.00
+
+
+def test_offer_source_preference_ranks_kolkostruva_first() -> None:
+    assert offer_source_preference("kolkostruva_promo") == 0
+    assert offer_source_preference("broshura_bg") == 1
+    assert offer_source_preference("inbox_json") == 2
+    assert offer_source_preference("fixture_promo") == 4
+
+
+def test_select_best_offer_prefers_kolkostruva_over_cheaper_demo_row() -> None:
+    """kolkostruva is the primary source: it wins even when a demo/inbox row
+    at the same store is cheaper — real government data beats a fake price."""
+    item = ShoppingItem(name="мляко", quantity=1.0, preferred_unit="l")
+    fake_cheap = ProductOffer(
+        product_name="тестово мляко admin 1л",
+        store_id="brand:Lidl",
+        store_brand="Lidl",
+        price_bgn=1.00,
+        unit_metric="1 l",
+        source="inbox_admin",
+        confidence=0.95,
+    )
+    official = ProductOffer(
+        product_name="Прясно мляко 1.5%",
+        store_id="brand:Lidl",
+        store_brand="Lidl",
+        price_bgn=2.11,
+        unit_metric="1 l",
+        source="kolkostruva_promo",
+        confidence=0.90,
+    )
+    selected = select_best_offer_for_item(item, [fake_cheap, official])
+    assert selected is not None
+    assert selected.source == "kolkostruva_promo"
+    assert selected.price_bgn == 2.11
+
+
+def test_select_best_offer_falls_back_when_no_kolkostruva_row() -> None:
+    """Chains kolkostruva doesn't cover (e.g. T-Market) still rank normally."""
+    item = ShoppingItem(name="мляко", quantity=1.0, preferred_unit="l")
+    tmarket = ProductOffer(
+        product_name="T-Market Прясно мляко 3% 1 л",
+        store_id="brand:T-Market",
+        store_brand="T-Market",
+        price_bgn=2.25,
+        unit_metric="1 l",
+        source="broshura_bg",
+        confidence=0.9,
+    )
+    selected = select_best_offer_for_item(item, [tmarket])
+    assert selected is not None
+    assert selected.source == "broshura_bg"
 
 
 def test_select_best_offer_returns_none_when_no_name_match() -> None:

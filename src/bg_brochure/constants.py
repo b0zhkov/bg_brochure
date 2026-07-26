@@ -81,6 +81,20 @@ SOURCE_UNKNOWN: str = "unknown"
 SOURCE_BASELINE: str = "baseline"
 SOURCE_PROMO: str = "promo"
 
+# --- Source trust ranking (lower number = more trusted, wins dedup ties) ---
+# kolkostruva.bg is a government-mandated daily feed (КЗП чл. 55б) — the most
+# comprehensive and legally-backed price source we have, so it wins over any
+# other source for the same store/product. Real scraped/PDF sources rank
+# next; anything else (demo/fixture/inbox/admin/unknown) ranks last.
+SOURCE_PRIORITY_KOLKOSTRUVA: int = 0
+SOURCE_PRIORITY_SCRAPED: int = 1
+SOURCE_PRIORITY_OTHER: int = 2
+SOURCE_PRIORITY_PREFIXES: tuple[tuple[str, int], ...] = (
+    ("kolkostruva", SOURCE_PRIORITY_KOLKOSTRUVA),
+    ("broshura", SOURCE_PRIORITY_SCRAPED),
+    ("brochure_pdf", SOURCE_PRIORITY_SCRAPED),
+)
+
 # Preferred unit value meaning "buy N packages as listed on the shelf"
 PREFERRED_UNIT_PACKAGE: str = "pack"
 
@@ -297,6 +311,13 @@ LOW_MATCH_CONFIDENCE_THRESHOLD: float = 0.5
 APP_EXCLUSIVE_DISCLAIMER_BG: str = (
     "⚠️ Някои оферти може да важат само в приложението на веригата "
     "или с карта за лоялност — провери в магазина."
+)
+# Electronics is a secondary category: kolkostruva's mandate (чл. 55б) covers
+# only food/drink/tobacco/non-food consumables/medicines by law, so tech
+# prices never have the same official backing as grocery prices do.
+ELECTRONICS_SECONDARY_DISCLAIMER_BG: str = (
+    "ℹ️ Тази цена не е от официалния фийд на kolkostruva (той обхваща само "
+    "хранителни и дрогерийни стоки) — по-малко сигурна, провери в магазина."
 )
 BROSHURA_BASE_URL: str = "https://www.broshura.bg"
 # Product sitemap + fresh RSS (primary discovery; hub HTML is sparse)

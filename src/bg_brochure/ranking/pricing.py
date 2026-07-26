@@ -195,15 +195,32 @@ def offer_title_specificity(product_name: str, query: str) -> int:
 
 
 def offer_source_preference(source: str | None) -> int:
-    """Lower is better — prefer live brochure titles over demo staples."""
+    """Lower is better — kolkostruva (official) beats live brochure beats demo."""
     low = (source or "").casefold()
-    if "broshura" in low:
+    if "kolkostruva" in low:
         return 0
-    if "inbox" in low:
+    if "broshura" in low or "brochure_pdf" in low:
         return 1
+    if "inbox" in low:
+        return 2
     if "fixture" in low or "seed" in low or "demo" in low:
-        return 3
-    return 2
+        return 4
+    return 3
+
+
+def prefer_kolkostruva_offers(offers: list[ProductOffer]) -> list[ProductOffer]:
+    """When kolkostruva (official) has a match at this store, use only that.
+
+    kolkostruva is the primary price source: government-mandated, updated
+    daily, and far more reliable than scraped/demo data. Chains it doesn't
+    cover (T-Market, Zora, …) never produce a kolkostruva row here, so they
+    keep falling back to whatever other source is available — this only
+    narrows the field when kolkostruva actually has something to say.
+    """
+    official = [
+        offer for offer in offers if "kolkostruva" in (offer.source or "").casefold()
+    ]
+    return official or offers
 
 
 def prefer_named_product_offers(
@@ -254,6 +271,7 @@ def select_best_offer_for_item(
     from bg_brochure.ranking.product_identity import filter_offers_by_query_identity
 
     matching_offers = filter_offers_by_query_identity(matching_offers, item.name)
+    matching_offers = prefer_kolkostruva_offers(matching_offers)
     matching_offers = prefer_named_product_offers(matching_offers, item.name)
     matching_offers = drop_median_deep_discount_outliers(
         matching_offers, query=item.name

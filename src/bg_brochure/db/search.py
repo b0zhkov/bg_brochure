@@ -9,6 +9,8 @@ from psycopg import Connection
 
 from bg_brochure.constants import (
     DEFAULT_MIN_CONFIDENCE,
+    SOURCE_PRIORITY_OTHER,
+    SOURCE_PRIORITY_PREFIXES,
     SOURCE_UNKNOWN,
     VECTOR_MAX_DISTANCE,
     VECTOR_SEARCH_LIMIT,
@@ -523,25 +525,55 @@ def row_to_baseline(row: dict) -> BaselinePrice:
     )
 
 
+def source_priority(source: str | None) -> int:
+    """Trust tier for a price source — lower wins dedup ties.
+
+    kolkostruva.bg (official government feed) is treated as the primary
+    source: for the same store/product it always wins over scraped or
+    demo/inbox data, regardless of which happens to be cheaper. Chains
+    kolkostruva doesn't cover (e.g. T-Market, Zora) have no competing
+    kolkostruva row, so they still fall back to whatever else is available.
+    """
+    low = (source or "").casefold()
+    for prefix, tier in SOURCE_PRIORITY_PREFIXES:
+        if low.startswith(prefix):
+            return tier
+    return SOURCE_PRIORITY_OTHER
+
+
 def dedupe_baselines(baselines: list[BaselinePrice]) -> list[BaselinePrice]:
-    """Keep the first baseline per normalized product name."""
-    seen: set[str] = set()
-    unique: list[BaselinePrice] = []
+    """Keep the most-trusted baseline per normalized product name.
+
+    Within the same trust tier, keep the first one seen (stable order).
+    """
+    best: dict[str, BaselinePrice] = {}
     for baseline in baselines:
         key = normalize_product_name(baseline.product_name)
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(baseline)
-    return unique
+        existing = best.get(key)
+        if existing is None or source_priority(baseline.source) < source_priority(
+            existing.source
+        ):
+            best[key] = baseline
+    return list(best.values())
 
 
 def dedupe_offers(offers: list[ProductOffer]) -> list[ProductOffer]:
-    """Dedupe offers by store_id + product name, keeping the cheapest price."""
+    """Dedupe offers by store_id + product name.
+
+    Picks the most-trusted source first (kolkostruva over scraped/demo data),
+    and the cheapest price as the tiebreaker within the same trust tier.
+    """
     best: dict[tuple[str, str], ProductOffer] = {}
     for offer in offers:
         key = (offer.store_id, normalize_product_name(offer.product_name))
         existing = best.get(key)
-        if existing is None or offer.price_bgn < existing.price_bgn:
+        if existing is None:
+            best[key] = offer
+            continue
+        offer_tier = source_priority(offer.source)
+        existing_tier = source_priority(existing.source)
+        if offer_tier < existing_tier:
+            best[key] = offer
+        elif offer_tier == existing_tier and offer.price_bgn < existing.price_bgn:
             best[key] = offer
     return list(best.values())

@@ -55,6 +55,60 @@ def test_normalize_greeting_variants_are_stripped() -> None:
         assert items[0]["name"].casefold() in {"мляко", "milk"}, (text, items)
 
 
+def test_normalize_search_intent_lead_in_is_stripped() -> None:
+    """Reported bug: «аз си търся кафе на зърна» produced zero matched items
+    because the whole sentence was kept as the literal product name."""
+    cases = {
+        "аз си търся кафе на зърна": "кафе на зърна",
+        "търся кафе": "кафе",
+        "искам да си купя кафе": "кафе",
+        "искам да намеря мляко": "мляко",
+    }
+    for text, expected in cases.items():
+        items = normalize_shopping_list(text)
+        assert len(items) >= 1, text
+        assert items[0]["name"].casefold() == expected, (text, items)
+
+
+def test_normalize_transliterated_input_flags_needs_confirmation() -> None:
+    items = normalize_shopping_list("trqbva mi kafe")
+    assert len(items) == 1
+    assert items[0]["name"] == "кафе"
+    assert items[0]["needs_confirmation"] is True
+
+
+def test_normalize_english_input_does_not_flag_needs_confirmation() -> None:
+    items = normalize_shopping_list("milk")
+    assert len(items) == 1
+    assert not items[0].get("needs_confirmation")
+
+
+def test_run_shopping_graph_asks_confirm_product_for_transliterated_input() -> None:
+    """Uncertain (transliterated) single-item parse must not auto-rank —
+    it should stop at a yes/no confirm_product stage instead of guessing."""
+    from bg_brochure.graph.build import run_shopping_graph
+    from bg_brochure.graph.ui_hints import (
+        CALLBACK_CONFIRM,
+        CALLBACK_CONFIRM_PRODUCT_NO,
+    )
+
+    state = run_shopping_graph(
+        "trqbva mi kafe", auto_confirm_simple=True, city="Plovdiv"
+    )
+    hints = state["ui_hints"]
+    assert hints["stage"] == "confirm_product"
+    assert "кафе" in state["final_answer"]
+    values = {b["value"] for b in hints["suggested_buttons"]}
+    assert values == {CALLBACK_CONFIRM, CALLBACK_CONFIRM_PRODUCT_NO}
+
+
+def test_run_shopping_graph_confident_single_item_skips_confirm() -> None:
+    from bg_brochure.graph.build import run_shopping_graph
+
+    state = run_shopping_graph("мляко", auto_confirm_simple=True, city="Sofia")
+    assert state["ui_hints"]["stage"] != "confirm_product"
+
+
 def test_normalize_ocr_bullet_list() -> None:
     ocr = """[Image]
 - 2л мляко
@@ -298,6 +352,71 @@ def test_format_answer_app_exclusive_disclaimer() -> None:
         }
     )
     assert "приложението" in text or APP_EXCLUSIVE_DISCLAIMER_BG[:20] in text
+
+
+def test_format_answer_electronics_secondary_disclaimer() -> None:
+    """kolkostruva doesn't cover electronics — flag it as secondary/lower-trust."""
+    from bg_brochure.constants import ELECTRONICS_SECONDARY_DISCLAIMER_BG
+    from bg_brochure.graph.format_answer import format_ranking_answer
+
+    text = format_ranking_answer(
+        {
+            "best_store_brand": "Zora",
+            "savings_bgn": 20.0,
+            "best_total_bgn": 479.0,
+            "baseline_cart_total_bgn": 499.0,
+            "ranked_baskets": [
+                {
+                    "store_brand": "Zora",
+                    "total_bgn": 479.0,
+                    "line_items": [
+                        {
+                            "is_matched": True,
+                            "item_name": "телевизор",
+                            "chosen_product_name": "Samsung UE43DU7172 Smart TV 43\"",
+                            "line_total_bgn": 479.0,
+                            "baseline_line_total_bgn": 499.0,
+                            "source": "broshura_bg",
+                            "confidence": 0.9,
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+    assert ELECTRONICS_SECONDARY_DISCLAIMER_BG in text
+
+
+def test_format_answer_no_electronics_disclaimer_for_groceries() -> None:
+    from bg_brochure.constants import ELECTRONICS_SECONDARY_DISCLAIMER_BG
+    from bg_brochure.graph.format_answer import format_ranking_answer
+
+    text = format_ranking_answer(
+        {
+            "best_store_brand": "Lidl",
+            "savings_bgn": 0.4,
+            "best_total_bgn": 2.0,
+            "baseline_cart_total_bgn": 2.4,
+            "ranked_baskets": [
+                {
+                    "store_brand": "Lidl",
+                    "total_bgn": 2.0,
+                    "line_items": [
+                        {
+                            "is_matched": True,
+                            "item_name": "мляко",
+                            "chosen_product_name": "Прясно мляко 1.5%",
+                            "line_total_bgn": 2.0,
+                            "baseline_line_total_bgn": 2.4,
+                            "source": "kolkostruva_promo",
+                            "confidence": 0.9,
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+    assert ELECTRONICS_SECONDARY_DISCLAIMER_BG not in text
 
 
 def test_eur_to_bgn_rate() -> None:

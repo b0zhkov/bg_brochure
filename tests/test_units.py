@@ -136,6 +136,18 @@ def test_product_name_milk_skips_yogurt_and_cheese() -> None:
     assert product_name_matches_query("Pilos Кисело мляко 400 г", "кисело мляко")
 
 
+def test_product_name_coffee_skips_coffee_machine() -> None:
+    """Reported bug: «кафе» query matched «Кафеавтомат …» (an appliance)."""
+    from bg_brochure.ranking.units import product_name_matches_query
+
+    assert product_name_matches_query("Lidl кафе 3 в 1", "кафе")
+    assert product_name_matches_query("Кафе на зърна Lavazza 1кг", "кафе")
+    assert not product_name_matches_query(
+        "Кафеавтомат Philips EP5547/90 LatteGo", "кафе"
+    )
+    assert not product_name_matches_query("Kaufland Кафемашина Delonghi", "кафе")
+
+
 def test_line_quantity_explicit_pack_mode() -> None:
     item = ShoppingItem(name="яйца", quantity=2.0, preferred_unit="pack")
     offer_unit = parse_unit_metric("pack of 10")

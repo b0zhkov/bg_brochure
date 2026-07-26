@@ -72,6 +72,15 @@ _QUERY_FALSE_POSITIVE_MARKERS: dict[str, tuple[str, ...]] = {
     "яйца": ("яйчен", "майонез", "паста"),
     "ориз": ("оризов", "оризови"),
     "хляб": ("галета", "крутон"),
+    "кафе": (
+        "кафеавтомат",
+        "кафемашина",
+        "кафе апарат",
+        "coffee machine",
+        "coffeemaker",
+        "coffee maker",
+        "espresso machine",
+    ),
 }
 
 

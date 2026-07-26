@@ -15,6 +15,8 @@ CALLBACK_SPLIT = "grocery:split"
 CALLBACK_DIRECTIONS = "grocery:directions"
 CALLBACK_CITY = "grocery:city"
 CALLBACK_NEED_LOCATION = "grocery:need_location"
+# "Да" reuses CALLBACK_CONFIRM (identical semantics: proceed with this item).
+CALLBACK_CONFIRM_PRODUCT_NO = "grocery:confirm_product:no"
 
 CITY_CALLBACKS: tuple[tuple[str, str], ...] = (
     ("София", "grocery:city:Sofia"),
@@ -55,6 +57,14 @@ def confirm_buttons() -> list[dict[str, Any]]:
         button("Коригирай", CALLBACK_EDIT),
         button("Добави продукт", CALLBACK_ADD),
         button("Отказ", CALLBACK_CANCEL, style="danger"),
+    ]
+
+
+def confirm_product_buttons() -> list[dict[str, Any]]:
+    """Yes/no actions for a low-confidence single-item interpretation."""
+    return [
+        button("Да", CALLBACK_CONFIRM, style="success"),
+        button("Не", CALLBACK_CONFIRM_PRODUCT_NO, style="danger"),
     ]
 
 
@@ -121,9 +131,25 @@ def build_ui_hints(state: ShoppingGraphState) -> dict[str, Any]:
     buttons: list[dict[str, Any]] = []
     text = final_answer
 
+    # Low-confidence single item (e.g. decoded from Latin-script/transliterated
+    # input) — ask "did I understand this right?" instead of guessing.
+    if (
+        needs_confirmation
+        and shopping_list
+        and is_simple_single_item(shopping_list)
+        and shopping_list[0].get("needs_confirmation")
+        and not is_compare
+    ):
+        stage = "confirm_product"
+        name = shopping_list[0].get("name") or "продукт"
+        buttons = confirm_product_buttons()
+        text = f"Правилно ли разбрах — търсиш си „{name}“?"
+        if needs_city:
+            text = f"{text}\n\n{CITY_ASK_TEXT_BG}"
+            buttons = buttons + city_chip_buttons()
     # Multi-item: confirm list before city/rank (clearer Telegram UX)
     # Compare mode skips confirm (handled in build.py auto-confirm)
-    if (
+    elif (
         needs_confirmation
         and shopping_list
         and not is_simple_single_item(shopping_list)

@@ -41,6 +41,84 @@ def test_apply_add_callback() -> None:
     assert result["confirmed"] is False
 
 
+def test_apply_confirm_product_no_callback() -> None:
+    result = apply_callback(
+        "grocery:confirm_product:no",
+        message="",
+        city="Plovdiv",
+        shopping_list=[{"name": "кафе", "quantity": 1}],
+    )
+    assert result["reenter_product_mode"] is True
+    assert result["confirmed"] is False
+
+
+def test_shop_reenter_product_session_merge(capsys, tmp_path: Path) -> None:
+    """After 'Не', a short retyped name must rank directly (no more loops)."""
+    session = tmp_path / "session.json"
+    session.write_text(
+        json.dumps(
+            {
+                "message": "trqbva mi kafe",
+                "shopping_list": [],
+                "city": "Plovdiv",
+                "stage": "reenter_product",
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    code = run_shop_cli(
+        [
+            "--message",
+            "кафе на зърна",
+            "--no-require-city",
+            "--session-file",
+            str(session),
+            "--format",
+            "json",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    payload = json.loads(out)
+    assert payload.get("stage") == "ranked"
+    assert payload.get("confirmed") is True
+    names = [item.get("name") for item in payload.get("shopping_list") or []]
+    assert names == ["кафе на зърна"]
+
+
+def test_shop_reenter_product_rejects_too_many_words(capsys, tmp_path: Path) -> None:
+    session = tmp_path / "session.json"
+    session.write_text(
+        json.dumps(
+            {
+                "message": "trqbva mi kafe",
+                "shopping_list": [],
+                "city": "Plovdiv",
+                "stage": "reenter_product",
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    code = run_shop_cli(
+        [
+            "--message",
+            "искам едно много специфично кафе моля",
+            "--no-require-city",
+            "--session-file",
+            str(session),
+            "--format",
+            "json",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    payload = json.loads(out)
+    assert payload.get("stage") == "reenter_product"
+    assert "1–3" in payload.get("final_answer", "")
+
+
 def test_shop_add_item_session_merge(capsys, tmp_path: Path) -> None:
     session = tmp_path / "session.json"
     user_md = tmp_path / "USER.md"

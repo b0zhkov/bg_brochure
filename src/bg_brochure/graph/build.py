@@ -15,6 +15,18 @@ from bg_brochure.graph.state import ShoppingGraphState
 from bg_brochure.graph.ui_hints import build_ui_hints, is_simple_single_item
 
 
+def _is_confident_simple_item(shopping_list: list[dict[str, Any]]) -> bool:
+    """Simple single-item list whose parse we're actually confident about.
+
+    Excludes items flagged needs_confirmation (e.g. best-effort decoded from
+    Latin-script/transliterated input) — those must go through the
+    confirm_product stage rather than skip straight to ranking.
+    """
+    return is_simple_single_item(shopping_list) and not shopping_list[0].get(
+        "needs_confirmation"
+    )
+
+
 def build_shopping_graph():
     """Build the compiled shopping state machine."""
     graph = StateGraph(ShoppingGraphState)
@@ -79,8 +91,11 @@ def run_shopping_graph(
 
         preview = shopping_list or normalize_shopping_list(user_input)
         mode_guess = mode or classify_mode(user_input)
-        # Compare (2–3 models) and simple single-item skip confirm
-        if is_simple_single_item(preview) or (
+        # Compare (2–3 models) and confident single-item skip confirm.
+        # A single item flagged needs_confirmation (e.g. best-effort
+        # transliterated from Latin script) must NOT auto-skip — it goes
+        # through the confirm_product stage instead (see graph/ui_hints.py).
+        if _is_confident_simple_item(preview) or (
             mode_guess == "compare" and 2 <= len(preview) <= 3
         ):
             initial["confirmed"] = True
@@ -95,7 +110,7 @@ def run_shopping_graph(
 
         items = shopping_list or normalize_shopping_list(user_input)
         mode_value = mode or "single"
-        simple = is_simple_single_item(items)
+        simple = _is_confident_simple_item(items)
         # Simple price Qs only need city; multi-item still needs list confirm after city
         needs_list_confirm = not (auto_confirm_simple and simple) and not confirmed
         state: ShoppingGraphState = {
@@ -131,6 +146,6 @@ def run_shopping_graph(
     ):
         # Keep ranking final_answer; only override for pending/city stages
         stage = state_out["ui_hints"].get("stage")
-        if stage in {"confirm", "ask_city"}:
+        if stage in {"confirm", "confirm_product", "ask_city"}:
             state_out["final_answer"] = state_out["ui_hints"]["reply_text"]
     return state_out
