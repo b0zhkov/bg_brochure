@@ -1,0 +1,13 @@
+[Unit]
+Description=Daily kolkostruva.bg official price feed ingest
+
+[Timer]
+# Every day at 05:15 local time (after the 04:30 broshura refresh);
+# by then kolkostruva has usually published the prior day's ZIP.
+OnCalendar=*-*-* 05:15:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=bg-brochure-kolkostruva.service
+
+[Install]
+WantedBy=timers.target

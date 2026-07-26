@@ -1,0 +1,18 @@
+[Unit]
+Description=bg-brochure kolkostruva.bg official price feed ingest (КЗП чл. 55б)
+After=network-online.target postgresql.service docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/bg-brochure
+Environment=PATH=%h/.local/bin:%h/bg-brochure/.venv/bin:/usr/bin
+EnvironmentFile=-%h/.openclaw/bg-brochure.env
+Environment=BG_BROCHURE_EMBED_BACKEND=local
+Environment=BG_BROCHURE_EMBED_URL=http://127.0.0.1:8765
+ExecStart=%h/bg-brochure/deploy/run-kolkostruva-ingest.sh
+Nice=10
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=default.target

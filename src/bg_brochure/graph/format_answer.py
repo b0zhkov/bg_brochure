@@ -1,13 +1,12 @@
 """Node F: format final answer (template-based, no LLM required).
 
 Replies are deliberately simple: EUR-first prices, short product lines,
-Maps link, optional savings + friendly FOMO reminder.
+Maps link, optional savings line.
 """
 
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from typing import Any
 
 from bg_brochure.constants import (
@@ -35,16 +34,6 @@ _APP_EXCLUSIVE_MARKERS = (
     "lidl plus",
     "lidlplus",
     "billa bonus",
-)
-
-# Friendly FOMO lines — plain Bulgarian, no jargon
-_FOMO_TEMPLATES: tuple[str, ...] = (
-    "Ако си харесал офертата за {product} в {store}, най-добре намини "
-    "по-скоро, за да си сигурен, че все още я има.",
-    "Офертите са доста добри – ако си планирал такава покупка, "
-    "не отлагай прекалено.",
-    "Добрите намаления свършват бързо. Ако ти трябва {product} от {store}, "
-    "по-добре провери още днес.",
 )
 
 # Common product brands / makers seen on BG shelves (for short labels)
@@ -93,29 +82,6 @@ def format_money(
 def format_money_eur(amount_bgn: float) -> str:
     """Always EUR with euro sign (user-facing answers)."""
     return f"{bgn_to_display_eur(amount_bgn):.2f} €"
-
-
-_SOURCE_DISPLAY: dict[str, str] = {
-    "broshura_bg": "broshura",
-    "broshura_list_price": "list",
-    "inbox_json": "inbox",
-    "baseline": "baseline",
-    "fixture": "demo",
-    "seed": "demo",
-}
-
-
-def format_source_tag(source: str | None) -> str | None:
-    """Short trust tag for a price source (internal / detailed views)."""
-    if not source:
-        return None
-    low = source.casefold()
-    for key, label in _SOURCE_DISPLAY.items():
-        if key in low:
-            return label
-    if "promo" in low:
-        return "promo"
-    return source[:18]
 
 
 def extract_product_brand(product_name: str | None) -> str | None:
@@ -281,46 +247,6 @@ def format_matched_line_label(line: dict[str, Any]) -> str:
     return format_simple_product_line(line)
 
 
-def primary_product_label(ranking: dict[str, Any]) -> str:
-    """Product label for FOMO — prefer real catalog title when specific.
-
-    Avoids «Lidl мляко в Lidl» when the row was only a bare staple.
-    """
-    for basket in ranking.get("ranked_baskets") or []:
-        store = str(basket.get("store_brand") or "").strip()
-        for line in basket.get("line_items") or []:
-            if not line.get("is_matched"):
-                continue
-            chosen = str(line.get("chosen_product_name") or "").strip()
-            item_type = str(line.get("item_name") or "").strip()
-            if chosen and catalog_title_is_specific(chosen, item_type):
-                return shorten_product_display_name(chosen, max_len=40)
-            brand = extract_product_brand(chosen) if chosen else None
-            if brand and item_type:
-                return f"{brand} {item_type}"
-            # Bare staple — just the product type for FOMO wording
-            if item_type:
-                return item_type
-            if store and not is_unknown_brand(store):
-                return f"офертата в {store}"
-    unmatched = ranking.get("unmatched_names") or []
-    if unmatched:
-        return str(unmatched[0])
-    return "продукта"
-
-
-def pick_fomo_message(store: str, product: str, savings_bgn: float) -> str:
-    """Friendly reminder that good deals go fast."""
-    # Prefer product-specific FOMO when we have a clear name
-    if savings_bgn > 0:
-        template = _FOMO_TEMPLATES[0]
-    else:
-        template = _FOMO_TEMPLATES[1]
-    # Light hash for variety without randomness (stable per store+product)
-    key = f"{store}:{product}"
-    if abs(hash(key)) % 3 == 2 and savings_bgn > 0:
-        template = _FOMO_TEMPLATES[2]
-    return template.format(store=store, product=product)
 
 
 def format_why_best_store(ranking: dict[str, Any]) -> str | None:
@@ -359,124 +285,6 @@ def ranking_has_app_exclusive(ranking: dict[str, Any] | None) -> bool:
             if looks_app_exclusive(str(line.get("chosen_product_name") or "")):
                 return True
     return False
-
-
-_DEMO_SOURCE_MARKERS = (
-    "fixture",
-    "seed",
-    "inbox_json",
-    "sample",
-    "demo",
-)
-
-
-def ranking_uses_demo_catalog(ranking: dict[str, Any] | None) -> bool:
-    """True when top basket lines look like fixture/inbox demo sources."""
-    if not ranking:
-        return False
-    sources: list[str] = []
-    for basket in (ranking.get("ranked_baskets") or [])[:1]:
-        for line in basket.get("line_items") or []:
-            src = str(line.get("source") or "")
-            if src:
-                sources.append(src.casefold())
-    if not sources:
-        return False
-    demo_hits = sum(
-        1
-        for src in sources
-        if any(marker in src for marker in _DEMO_SOURCE_MARKERS)
-    )
-    return demo_hits >= max(1, len(sources) // 2)
-
-
-_ELECTRONICS_HINTS = (
-    "телевизор",
-    "лаптоп",
-    "смартфон",
-    "телефон",
-    "слушалки",
-    "таблет",
-    "хладилник",
-    "пералня",
-    "монитор",
-    "tv",
-    "laptop",
-    "phone",
-)
-
-
-def ranking_electronics_skewed(ranking: dict[str, Any] | None) -> bool:
-    """True when answer looks tech-heavy and only one electronics chain dominates."""
-    if not ranking:
-        return False
-    baskets = ranking.get("ranked_baskets") or []
-    if not baskets:
-        return False
-    # Detect electronics-ish shopping list / product names
-    names: list[str] = []
-    for basket in baskets[:3]:
-        for line in basket.get("line_items") or []:
-            names.append(str(line.get("item_name") or "").casefold())
-            names.append(str(line.get("chosen_product_name") or "").casefold())
-    blob = " ".join(names)
-    if not any(hint in blob for hint in _ELECTRONICS_HINTS):
-        return False
-    brands = [
-        str(b.get("store_brand") or b.get("store_id") or "").casefold()
-        for b in baskets[:5]
-    ]
-    electronics_brands = {
-        "zora",
-        "technopolis",
-        "technomarket",
-        "maxxmart",
-        "temax",
-        "techmart",
-        "technomix",
-    }
-    present = {b for b in brands if any(e in b for e in electronics_brands)}
-    # Skewed if Zora is present and no second specialist chain in top results
-    has_zora = any("zora" in b for b in brands)
-    others = {b for b in present if "zora" not in b}
-    return has_zora and len(others) == 0 and len(present) <= 1
-
-
-def format_validity_note(ranking: dict[str, Any] | None) -> str | None:
-    """Short 'valid until' note from best-basket line items when available."""
-    if not ranking:
-        return None
-    baskets = ranking.get("ranked_baskets") or []
-    if not baskets:
-        return None
-    dates: list[datetime] = []
-    for line in baskets[0].get("line_items") or []:
-        raw = line.get("valid_until")
-        if not raw:
-            continue
-        try:
-            if isinstance(raw, datetime):
-                dt = raw
-            else:
-                dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
-            dates.append(dt)
-        except (TypeError, ValueError):
-            continue
-    if not dates:
-        return None
-    # Earliest expiry among matched lines — conservative
-    earliest = min(dates)
-    try:
-        label = earliest.astimezone().strftime("%d.%m")
-    except Exception:
-        label = earliest.strftime("%d.%m")
-    sources = []
-    for line in baskets[0].get("line_items") or []:
-        tag = format_source_tag(str(line.get("source") or "") or None)
-        if tag and tag not in sources:
-            sources.append(tag)
-    src_part = f" · източник: {', '.join(sources[:2])}" if sources else ""
-    return f"Оферти валидни приблизително до {label}{src_part}."
 
 
 def collect_low_confidence_names(ranking: dict[str, Any] | None) -> list[str]:
@@ -520,7 +328,7 @@ def _basket_product_blurb(basket: dict[str, Any]) -> str:
 
 
 def format_ranking_answer(ranking: dict[str, Any] | None) -> str:
-    """Simple EUR-first answer: options list, savings, FOMO."""
+    """Simple EUR-first answer: options list, then a savings encouragement."""
     if not ranking:
         return (
             "Не намерих цени в момента. "
@@ -587,7 +395,6 @@ def format_ranking_answer(ranking: dict[str, Any] | None) -> str:
             lines.append("")  # blank line between options
 
     # Savings — only when best basket has an aligned regular price
-    product_label = primary_product_label(ranking)
     best_promo, best_base = (0.0, None)
     if baskets:
         best_promo, best_base = basket_promo_and_baseline(baskets[0])
@@ -605,16 +412,6 @@ def format_ranking_answer(ranking: dict[str, Any] | None) -> str:
             f"Най-добрата цена в момента е в {best_brand} — "
             f"{format_money_eur(float(best_total))}."
         )
-
-    lines.append(
-        pick_fomo_message(
-            str(best_brand),
-            product_label,
-            float(best_base - best_promo)
-            if best_base is not None and best_base > best_promo
-            else 0.0,
-        )
-    )
 
     # Soft extras — only when they matter, still plain language
     if unmatched:
@@ -634,34 +431,6 @@ def format_ranking_answer(ranking: dict[str, Any] | None) -> str:
     if ranking_has_app_exclusive(ranking):
         lines.append("")
         lines.append(APP_EXCLUSIVE_DISCLAIMER_BG)
-
-    # Trust / validity honesty
-    validity_note = format_validity_note(ranking)
-    if validity_note:
-        lines.append("")
-        lines.append(validity_note)
-
-    if ranking_uses_demo_catalog(ranking):
-        lines.append("")
-        lines.append(
-            "ℹ️ Част от цените са demo/fixture (не пълна седмична брошура). "
-            "Провери в магазина преди покупка."
-        )
-
-    if ranking_electronics_skewed(ranking):
-        lines.append("")
-        lines.append(
-            "ℹ️ Техника: каталогът може да е по-пълен за някои вериги "
-            "(напр. Zora) отколкото за Technopolis/Technomarket — "
-            "сравни и там ако купуваш голям уред."
-        )
-
-    if ranking.get("origin") is None:
-        lines.append("")
-        lines.append(
-            "📍 Прати локация (скрепката → Location), "
-            "за да ти покажа кой клон е най-близо."
-        )
 
     return "\n".join(lines)
 

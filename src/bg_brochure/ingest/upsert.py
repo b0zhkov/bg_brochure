@@ -43,9 +43,10 @@ def upsert_promotion(connection: Connection, draft: IngestOfferDraft) -> None:
                     source,
                     confidence,
                     external_id,
-                    seller_name
+                    seller_name,
+                    updated_at
                 )
-                VALUES (%s, %s, %s, %s, %s, NULL, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, NULL, %s, %s, %s, %s, NOW())
                 """,
                 (
                     draft.product_name,
@@ -69,7 +70,8 @@ def upsert_promotion(connection: Connection, draft: IngestOfferDraft) -> None:
                     valid_until = %s,
                     city_label = %s,
                     confidence = %s,
-                    seller_name = COALESCE(%s, seller_name)
+                    seller_name = COALESCE(%s, seller_name),
+                    updated_at = NOW()
                 WHERE id = %s
                 """,
                 (

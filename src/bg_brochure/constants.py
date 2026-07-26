@@ -766,3 +766,41 @@ SAMPLE_INGEST_OFFERS_RELATIVE_PATH: str = "data/fixtures/sample_ingest_offers.js
 SAMPLE_PRODUCT_HTML_RELATIVE_PATH: str = (
     "data/fixtures/sample_broshura_product.html"
 )
+
+# --- kolkostruva.bg open data (КЗП чл. 55б daily per-store price feed) ---
+# Official government feed: Lidl/Kaufland/Billa (and 200+ other chains) submit
+# daily per-store retail + promo prices for the 101 monitored basket groups.
+# One ZIP per day at a predictable URL; archive window is ~14 rolling days.
+KOLKOSTRUVA_BASE_URL: str = "https://kolkostruva.bg/opendata_files"
+KOLKOSTRUVA_RAW_RELATIVE_PATH: str = "data/raw/kolkostruva"
+KOLKOSTRUVA_STATE_RELATIVE_PATH: str = "data/raw/kolkostruva-state.json"
+KOLKOSTRUVA_REPORT_RELATIVE_PATH: str = "data/raw/kolkostruva-last.json"
+# Archive page only exposes ~2 weeks; every day missed is gone permanently.
+KOLKOSTRUVA_BACKFILL_DAYS: int = 14
+KOLKOSTRUVA_USER_AGENT: str = (
+    "bg-brochure-ingest/0.1 (+local openclaw; educational; "
+    "contact gogobozhkov@gmail.com)"
+)
+INGEST_SOURCE_KOLKOSTRUVA_BASELINE: str = "kolkostruva_baseline"
+INGEST_SOURCE_KOLKOSTRUVA_PROMO: str = "kolkostruva_promo"
+# Official government-mandated data — higher trust than scraped flyers
+INGEST_CONFIDENCE_KOLKOSTRUVA_BASELINE: float = 0.95
+INGEST_CONFIDENCE_KOLKOSTRUVA_PROMO: float = 0.90
+# Daily snapshot: keep a promo "alive" this many days past the last confirmed
+# observation so a missed cron run doesn't instantly drop it as expired.
+KOLKOSTRUVA_PROMO_VALID_DAYS: int = 2
+# Chain zip-entry filename → canonical seller_name (substring match, since
+# the bulstat suffix in each filename can change; see brochure_supply_fix.md)
+KOLKOSTRUVA_CHAIN_MATCHERS: dict[str, tuple[str, ...]] = {
+    "Lidl": ("Лидл",),
+    "Kaufland": ("Кауфланд",),
+    "Billa": ("Билла",),
+}
+# EKATTE settlement code → our supported city label (v1: city-level only,
+# no per-store matching onto the OSM-seeded `stores` table yet)
+KOLKOSTRUVA_EKATTE_TO_CITY: dict[str, str] = {
+    "68134": "Sofia",
+    "56784": "Plovdiv",
+    "10135": "Varna",
+    "07079": "Burgas",
+}

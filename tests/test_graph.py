@@ -34,6 +34,27 @@ def test_normalize_price_question_milk() -> None:
     assert "мляко" in items[0]["name"].casefold()
 
 
+def test_normalize_greeting_with_price_question() -> None:
+    """Reported bug: a greeting before the question returned zero items."""
+    items = normalize_shopping_list(
+        "здравей! къде мога да си купя мляко най-евтино днес?"
+    )
+    assert len(items) >= 1
+    assert items[0]["name"].casefold() == "мляко"
+
+
+def test_normalize_greeting_variants_are_stripped() -> None:
+    for text in (
+        "Здравей, къде мога да намеря най-евтиното мляко тази седмица?",
+        "здрасти, мляко",
+        "hi, where can i buy milk today?",
+        "Hello! мляко",
+    ):
+        items = normalize_shopping_list(text)
+        assert len(items) >= 1, text
+        assert items[0]["name"].casefold() in {"мляко", "milk"}, (text, items)
+
+
 def test_normalize_ocr_bullet_list() -> None:
     ocr = """[Image]
 - 2л мляко

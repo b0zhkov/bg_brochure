@@ -80,11 +80,22 @@ _PRICE_LEAD_IN = re.compile(
     r"трябва\s+ми\s*:|"
     r"list\s*:|"
     r"need\s*:|"
-    r"къде\s+мога\s+да\s+намеря|"
-    r"къде\s+да\s+купя|"
-    r"where\s+can\s+i\s+find|"
+    # «къде (мога) (да) (си) купя/взема/намеря …» — flexible verb phrasing
+    r"къде\s+(?:мога\s+да\s+|да\s+)?(?:си\s+)?(?:купя|взема|намеря)|"
+    r"where\s+can\s+i\s+(?:find|buy|get)|"
     r"cheapest"
     r")\s*",
+    re.IGNORECASE | re.UNICODE,
+)
+
+# Small-talk openers before the real question: «здравей! къде …», «hi, …»
+_GREETING_PREFIX = re.compile(
+    r"^\s*(?:"
+    r"здравей(?:те)?|здрасти|здрасте|хей|ало|"
+    r"добър\s+ден|добро\s+утро|добър\s+вечер|"
+    r"hi|hello|hey|"
+    r"good\s+(?:morning|afternoon|evening)"
+    r")\s*[!.,]*\s*",
     re.IGNORECASE | re.UNICODE,
 )
 
@@ -92,6 +103,12 @@ _PRICE_LEAD_IN = re.compile(
 def split_list_fragments(user_input: str) -> list[str]:
     """Split user text into candidate list fragments."""
     text = clean_ocr_noise(user_input)
+    # Drop a small-talk opener («здравей! …») before the real question.
+    # Loop in case of a doubled greeting («Здравей! Хей, …»).
+    previous = None
+    while previous != text:
+        previous = text
+        text = _GREETING_PREFIX.sub("", text, count=1).strip(" :,?!")
     # Drop common Bulgarian / English lead-ins and price-question wrappers
     text = _PRICE_LEAD_IN.sub("", text).strip(" :,?!")
     # Strip leading cheapest-adjective runs (incl. typos like «най-евтния»)
@@ -102,9 +119,9 @@ def split_list_fragments(user_input: str) -> list[str]:
         count=1,
         flags=re.IGNORECASE | re.UNICODE,
     ).strip(" :,?!")
-    # Drop trailing "тази седмица" style tails from single-product questions
+    # Drop trailing "тази седмица" / "днес" style tails from single-product questions
     text = re.sub(
-        r"\s+(тази седмица|this week|в момента)\s*[.?!]?\s*$",
+        r"\s+(тази седмица|this week|в момента|днес|сега|today|now)\s*[.?!]?\s*$",
         "",
         text,
         flags=re.IGNORECASE,
