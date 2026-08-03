@@ -33,6 +33,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install PostGIS into postgres service
+        run: |
+          # pgvector/pgvector:pg16 bundles pgvector but not PostGIS, which
+          # sql/002_postgis_stores.sql needs. The base image already has the
+          # PGDG apt repo configured, so the matching postgis package installs
+          # straight in.
+          docker exec "${{ job.services.postgres.id }}" bash -c "apt-get update -qq && apt-get install -y -qq postgresql-16-postgis-3"
       - name: Install package
         run: |
           python -m pip install -U pip
