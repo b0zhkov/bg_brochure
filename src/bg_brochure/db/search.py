@@ -21,12 +21,15 @@ from bg_brochure.ingest.price_sanity import (
     filter_credible_baselines,
     filter_credible_offers,
 )
+from bg_brochure.logging_util import configure_logging
 from bg_brochure.models.offers import BaselinePrice, ProductOffer
 from bg_brochure.models.shopping import ShoppingItem
 from bg_brochure.ranking.units import (
     normalize_product_name,
     product_name_matches_query,
 )
+
+logger = configure_logging("bg_brochure.db.search")
 
 
 @dataclass(frozen=True, slots=True)
@@ -332,6 +335,11 @@ def fetch_active_offers_by_vector(
     try:
         vectors, _info = embed_texts([product_name])
     except Exception:
+        logger.warning(
+            "embed_texts failed for offer vector search; falling back to no vector matches",
+            extra={"structured": {"product_name": product_name}},
+            exc_info=True,
+        )
         return []
     if not vectors:
         return []
@@ -469,6 +477,11 @@ def fetch_baselines_by_vector(
     try:
         vectors, _info = embed_texts([product_name])
     except Exception:
+        logger.warning(
+            "embed_texts failed for baseline vector search; falling back to no vector matches",
+            extra={"structured": {"product_name": product_name}},
+            exc_info=True,
+        )
         return []
     if not vectors:
         return []

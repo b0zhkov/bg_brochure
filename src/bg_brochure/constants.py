@@ -291,6 +291,8 @@ VECTOR_MAX_DISTANCE: float = 0.55
 MAX_STORES_IN_SPLIT: int = 2
 DEFAULT_SPLIT_CANDIDATE_LIMIT: int = 6
 DEFAULT_SPLIT_TOP_PLANS: int = 3
+# Below this BGN-saved-per-extra-minute rate, a second stop isn't worth the trip.
+MIN_SPLIT_SAVINGS_PER_MINUTE_BGN: float = 0.15
 
 # --- Ingest (broshura.bg HTTP + JSON-LD; VM-safe) ---
 INGEST_SOURCE_BROSHURA: str = "broshura_bg"

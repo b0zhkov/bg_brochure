@@ -9,6 +9,7 @@ from bg_brochure.constants import (
     DEFAULT_SPLIT_CANDIDATE_LIMIT,
     DEFAULT_SPLIT_TOP_PLANS,
     MAX_STORES_IN_SPLIT,
+    MIN_SPLIT_SAVINGS_PER_MINUTE_BGN,
     ZERO_PRICE_BGN,
     ZERO_QUANTITY,
 )
@@ -244,8 +245,15 @@ def recommend_plan_label(
     single: ShoppingPlan | None,
     split: ShoppingPlan | None,
     money_saved: float | None,
+    extra_travel_minutes: float | None = None,
 ) -> str:
-    """Human-readable recommendation: single, split, or single_only."""
+    """Recommendation: none, single, split, or split_if_worth_travel.
+
+    When the extra travel time for the split is known, the label is decided
+    outright by savings-per-minute against MIN_SPLIT_SAVINGS_PER_MINUTE_BGN
+    (e.g. saving 0.10 BGN for 40 extra minutes is "single", not a hedge).
+    "split_if_worth_travel" is reserved for the case travel time is unknown.
+    """
     if single is None and split is None:
         return "none"
     if split is None:
@@ -256,9 +264,14 @@ def recommend_plan_label(
         return "split"
     if single.is_complete and not split.is_complete:
         return "single"
-    if money_saved is not None and money_saved > ZERO_PRICE_BGN:
+    if money_saved is None or money_saved <= ZERO_PRICE_BGN:
+        return "single"
+    if extra_travel_minutes is None:
         return "split_if_worth_travel"
-    return "single"
+    if extra_travel_minutes <= ZERO_QUANTITY:
+        return "split"
+    per_minute = money_saved / extra_travel_minutes
+    return "split" if per_minute >= MIN_SPLIT_SAVINGS_PER_MINUTE_BGN else "single"
 
 
 def optimize_split_list(
@@ -311,7 +324,7 @@ def optimize_split_list(
     split_best = pick_best_split_plan(plans)
     saved = money_saved_by_split(single_best, split_best)
     extra_eta = extra_travel_minutes(single_best, split_best)
-    recommendation = recommend_plan_label(single_best, split_best, saved)
+    recommendation = recommend_plan_label(single_best, split_best, saved, extra_eta)
 
     return SplitComparisonResult(
         single_best=single_best,

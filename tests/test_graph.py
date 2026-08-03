@@ -291,6 +291,46 @@ def test_format_answer_simple_eur_and_savings() -> None:
     assert "намини" in text.casefold() or "отлагай" in text.casefold() or "днес" in text
 
 
+def test_format_answer_shows_offer_expiry() -> None:
+    from bg_brochure.graph.format_answer import format_ranking_answer
+
+    text = format_ranking_answer(
+        {
+            "best_store_brand": "Lidl",
+            "savings_bgn": 1.5,
+            "best_total_bgn": 2.0,
+            "baseline_cart_total_bgn": 3.5,
+            "ranked_baskets": [
+                {
+                    "store_brand": "Lidl",
+                    "total_bgn": 2.0,
+                    "is_complete": True,
+                    "line_items": [
+                        {
+                            "is_matched": True,
+                            "item_name": "мляко",
+                            "line_total_bgn": 2.0,
+                            "baseline_line_total_bgn": 3.5,
+                            "source": "broshura_bg",
+                            "confidence": 0.9,
+                            "valid_until": "2026-08-15",
+                        }
+                    ],
+                },
+            ],
+        }
+    )
+    assert "Офертата важи до 15.08." in text
+
+
+def test_format_split_answer_translates_recommendation_to_bulgarian() -> None:
+    from bg_brochure.graph.format_answer import format_split_answer
+
+    text = format_split_answer({"recommendation": "split_if_worth_travel"})
+    assert "split_if_worth_travel" not in text
+    assert "Раздели списъка" in text
+
+
 def test_format_answer_no_fake_savings_without_baseline() -> None:
     from bg_brochure.graph.format_answer import format_ranking_answer
 

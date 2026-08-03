@@ -6,6 +6,7 @@ import pytest
 
 from bg_brochure.models.offers import BaselinePrice, ProductOffer
 from bg_brochure.models.shopping import ShoppingItem
+from bg_brochure.models.split import ShoppingPlan
 from bg_brochure.ranking.split import (
     enumerate_store_combos,
     optimize_split_list,
@@ -108,3 +109,63 @@ def test_split_with_travel_map() -> None:
 def test_recommend_single_when_no_savings() -> None:
     label = recommend_plan_label(single=None, split=None, money_saved=None)
     assert label == "none"
+
+
+def test_recommend_split_when_savings_beat_travel_cost() -> None:
+    """20 BGN saved for 5 extra minutes is decisively worth it."""
+    single = ShoppingPlan(
+        store_ids=("a",),
+        store_brands=("A",),
+        assignments=(),
+        total_bgn=30.0,
+        is_complete=True,
+        missing_item_names=(),
+        distance_m=500.0,
+        eta_minutes=5.0,
+        plan_kind="single",
+    )
+    split = ShoppingPlan(
+        store_ids=("a", "b"),
+        store_brands=("A", "B"),
+        assignments=(),
+        total_bgn=10.0,
+        is_complete=True,
+        missing_item_names=(),
+        distance_m=1500.0,
+        eta_minutes=10.0,
+        plan_kind="split",
+    )
+    label = recommend_plan_label(
+        single, split, money_saved=20.0, extra_travel_minutes=5.0
+    )
+    assert label == "split"
+
+
+def test_recommend_single_when_travel_cost_beats_savings() -> None:
+    """0.10 BGN saved for 40 extra minutes is not worth the trip."""
+    single = ShoppingPlan(
+        store_ids=("a",),
+        store_brands=("A",),
+        assignments=(),
+        total_bgn=10.10,
+        is_complete=True,
+        missing_item_names=(),
+        distance_m=500.0,
+        eta_minutes=5.0,
+        plan_kind="single",
+    )
+    split = ShoppingPlan(
+        store_ids=("a", "b"),
+        store_brands=("A", "B"),
+        assignments=(),
+        total_bgn=10.00,
+        is_complete=True,
+        missing_item_names=(),
+        distance_m=5000.0,
+        eta_minutes=45.0,
+        plan_kind="split",
+    )
+    label = recommend_plan_label(
+        single, split, money_saved=0.10, extra_travel_minutes=40.0
+    )
+    assert label == "single"

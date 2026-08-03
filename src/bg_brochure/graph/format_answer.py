@@ -7,6 +7,7 @@ Maps link, optional savings line.
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Any
 
 from bg_brochure.constants import (
@@ -327,6 +328,18 @@ def _basket_product_blurb(basket: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
+def _earliest_expiry(basket: dict[str, Any]) -> date | None:
+    """Soonest valid_until among a basket's matched, promo-backed lines."""
+    dates: list[date] = []
+    for line in basket.get("line_items") or []:
+        if not line.get("is_matched"):
+            continue
+        raw = line.get("valid_until")
+        if raw:
+            dates.append(date.fromisoformat(raw))
+    return min(dates) if dates else None
+
+
 def format_ranking_answer(ranking: dict[str, Any] | None) -> str:
     """Simple EUR-first answer: options list, then a savings encouragement."""
     if not ranking:
@@ -427,6 +440,11 @@ def format_ranking_answer(ranking: dict[str, Any] | None) -> str:
             f"{format_money_eur(float(best_total))}."
         )
 
+    if baskets:
+        expiry = _earliest_expiry(baskets[0])
+        if expiry is not None:
+            lines.append(f"Офертата важи до {expiry.day:02d}.{expiry.month:02d}.")
+
     # Soft extras — only when they matter, still plain language
     if unmatched:
         lines.append("")
@@ -449,12 +467,21 @@ def format_ranking_answer(ranking: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+_SPLIT_RECOMMENDATION_BG: dict[str, str] = {
+    "none": "Няма достатъчно оферти за сравнение.",
+    "single": "Пазарувай на едно място — второ спиране не си струва.",
+    "split": "Раздели списъка между двата магазина — определено си струва.",
+    "split_if_worth_travel": "Раздели списъка, ако допълнителното пътуване те устройва.",
+}
+
+
 def format_split_answer(split_result: dict[str, Any] | None) -> str:
     """Single vs split comparison — keep short and EUR-first."""
     if not split_result:
         return "Няма сравнение за един или два магазина."
+    recommendation = split_result.get("recommendation")
     lines = [
-        f"Препоръка: {split_result.get('recommendation')}",
+        _SPLIT_RECOMMENDATION_BG.get(recommendation, "Няма сравнение за един или два магазина."),
     ]
     saved = split_result.get("money_saved_by_split_bgn")
     if saved is not None and float(saved) > 0.009:
