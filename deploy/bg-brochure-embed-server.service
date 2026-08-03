@@ -1,6 +1,7 @@
 [Unit]
 Description=bg-brochure warm embedding HTTP server
 After=network.target
+OnFailure=bg-brochure-alert@%n.service
 
 [Service]
 Type=simple

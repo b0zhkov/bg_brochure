@@ -13,7 +13,6 @@ from bg_brochure.constants import (
     APP_EXCLUSIVE_DISCLAIMER_BG,
     DEFAULT_CURRENCY_CODE,
     DEFAULT_DISPLAY_CURRENCY,
-    ELECTRONICS_SECONDARY_DISCLAIMER_BG,
     LOW_MATCH_CONFIDENCE_THRESHOLD,
 )
 from bg_brochure.geo.maps_url import google_maps_search_url
@@ -288,31 +287,6 @@ def ranking_has_app_exclusive(ranking: dict[str, Any] | None) -> bool:
     return False
 
 
-def ranking_has_electronics(ranking: dict[str, Any] | None) -> bool:
-    """True when the best-basket matched item(s) are electronics/appliances.
-
-    kolkostruva's mandate is grocery/drugstore only, by law — electronics is
-    a secondary, lower-confidence category that always needs this caveat.
-    """
-    if not ranking:
-        return False
-    from bg_brochure.ingest.price_sanity import (
-        detect_product_category,
-        is_electronics_category,
-    )
-
-    baskets = ranking.get("ranked_baskets") or []
-    if not baskets:
-        return False
-    for line in baskets[0].get("line_items") or []:
-        if not line.get("is_matched"):
-            continue
-        name = str(line.get("chosen_product_name") or line.get("item_name") or "")
-        if name and is_electronics_category(detect_product_category(name)):
-            return True
-    return False
-
-
 def collect_low_confidence_names(ranking: dict[str, Any] | None) -> list[str]:
     """Product names whose chosen line confidence is below threshold."""
     if not ranking:
@@ -371,7 +345,21 @@ def format_ranking_answer(ranking: dict[str, Any] | None) -> str:
 
     if not baskets or best_total is None:
         if unmatched:
+            from bg_brochure.ingest.price_sanity import (
+                detect_product_category,
+                is_electronics_category,
+            )
+
             names = ", ".join(unmatched)
+            if unmatched and all(
+                is_electronics_category(detect_product_category(name))
+                for name in unmatched
+            ):
+                return (
+                    f"В момента не сравнявам цени за техника ({names}) — "
+                    "само хранителни и дрогерийни стоки, за да съм сигурен "
+                    "в цените (официални данни от kolkostruva.bg)."
+                )
             return (
                 f"Не намерих оферти за: {names}.\n"
                 "Опитай по-кратко име (напр. „мляко“ вместо марка)."
@@ -457,10 +445,6 @@ def format_ranking_answer(ranking: dict[str, Any] | None) -> str:
     if ranking_has_app_exclusive(ranking):
         lines.append("")
         lines.append(APP_EXCLUSIVE_DISCLAIMER_BG)
-
-    if ranking_has_electronics(ranking):
-        lines.append("")
-        lines.append(ELECTRONICS_SECONDARY_DISCLAIMER_BG)
 
     return "\n".join(lines)
 

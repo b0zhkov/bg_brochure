@@ -365,6 +365,42 @@ def select_baseline_for_item(
     return min(candidates, key=lambda b: b.price_bgn)
 
 
+def select_baseline_for_store_item(
+    item: ShoppingItem,
+    baselines: list[BaselinePrice],
+    store_brand: str,
+    *,
+    preferred_product_name: str | None = None,
+) -> BaselinePrice | None:
+    """Baseline for one specific store — prefer that chain's own row.
+
+    kolkostruva baselines carry seller_name (per-chain daily regular price);
+    older sources leave it unset. Prefer an exact chain match first so a
+    baseline-only basket entry shows THIS store's own price, not another
+    chain's cheaper one; fall back to unattributed (seller_name=None)
+    baselines only when this chain has none of its own.
+    """
+    from bg_brochure.ranking.brands import canonicalize_brand
+
+    target = (canonicalize_brand(store_brand) or store_brand).casefold()
+    own = [
+        b
+        for b in baselines
+        if b.seller_name
+        and (canonicalize_brand(b.seller_name) or b.seller_name).casefold() == target
+    ]
+    if own:
+        result = select_baseline_for_item(
+            item, own, preferred_product_name=preferred_product_name
+        )
+        if result is not None:
+            return result
+    generic = [b for b in baselines if not b.seller_name]
+    return select_baseline_for_item(
+        item, generic, preferred_product_name=preferred_product_name
+    )
+
+
 def line_total_for_priced_package(
     item: ShoppingItem,
     price_bgn: float,
@@ -408,15 +444,25 @@ def compute_side_metrics(
     item: ShoppingItem,
     priced: ProductOffer | BaselinePrice | None,
 ) -> SideMetrics | None:
-    """Build unit/line metrics for a promo or baseline price, if present."""
+    """Build unit/line metrics for a promo or baseline price, if present.
+
+    A name match doesn't guarantee a compatible unit dimension — e.g. a
+    genuine "milk powder, 400g" result for a "2 l milk" query is a real
+    product, not a bad name filter, but grams can't convert to litres.
+    Treat that candidate as non-priceable here rather than letting the
+    conversion error crash the whole quote.
+    """
     if priced is None:
         return None
-    quantity_in_base, line_total, base_unit, pack_size = line_total_for_priced_package(
-        item,
-        priced.price_bgn,
-        priced.unit_metric,
-    )
-    unit_price = unit_price_bgn(priced.price_bgn, priced.unit_metric)
+    from bg_brochure.errors import RankingError
+
+    try:
+        quantity_in_base, line_total, base_unit, pack_size = (
+            line_total_for_priced_package(item, priced.price_bgn, priced.unit_metric)
+        )
+        unit_price = unit_price_bgn(priced.price_bgn, priced.unit_metric)
+    except RankingError:
+        return None
     return SideMetrics(
         quantity_in_base=quantity_in_base,
         line_total_bgn=line_total,

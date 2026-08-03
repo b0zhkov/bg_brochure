@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from typing import Any
 
@@ -16,8 +17,10 @@ from bg_brochure.cli.common import (
 from bg_brochure.constants import FORMAT_JSON, FORMAT_TEXT
 from bg_brochure.db.connection import connection_context
 from bg_brochure.db.gc import (
+    DEFAULT_PRICE_HISTORY_RETENTION_DAYS,
     GcResult,
     delete_expired_promotions,
+    prune_price_history,
     quarantine_uncredible_promotions,
 )
 
@@ -72,6 +75,16 @@ def format_gc_text(result: GcResult) -> str:
     )
 
 
+def _price_history_retention_days() -> int:
+    raw = os.environ.get("BG_BROCHURE_PRICE_HISTORY_RETENTION_DAYS", "").strip()
+    if not raw:
+        return DEFAULT_PRICE_HISTORY_RETENTION_DAYS
+    try:
+        return int(raw)
+    except ValueError:
+        return DEFAULT_PRICE_HISTORY_RETENTION_DAYS
+
+
 def run_gc_cli(argv: list[str] | None = None) -> int:
     """Run garbage collection and print counts."""
     parser = build_parser()
@@ -88,11 +101,18 @@ def run_gc_cli(argv: list[str] | None = None) -> int:
                 connection=connection,
                 dry_run=args.dry_run,
             )
+            pruned_price_history = prune_price_history(
+                connection,
+                retention_days=_price_history_retention_days(),
+                dry_run=args.dry_run,
+            )
         payload = gc_result_to_dict(result)
+        payload["price_history_pruned"] = pruned_price_history
         if quarantine_info is not None:
             payload["quarantine"] = quarantine_info
         if args.format == FORMAT_TEXT:
             sys.stdout.write(format_gc_text(result))
+            sys.stdout.write(f" price_history_pruned={pruned_price_history}")
             if quarantine_info is not None:
                 sys.stdout.write(
                     f" quarantine: scanned={quarantine_info.get('scanned')} "

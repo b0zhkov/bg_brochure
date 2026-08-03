@@ -28,6 +28,72 @@ def test_rank_stores_orders_by_total_and_prefers_complete(
     assert result.best_store_brand == "Kaufland"
     assert result.best_total_bgn == pytest.approx(10.39)
 
+
+def test_rank_stores_includes_baseline_only_chain() -> None:
+    """A chain with only a regular price (no active promo) must still show
+    up as a valid option — not be silently dropped from the ranking."""
+    item = ShoppingItem(name="кафе", quantity=1.0, preferred_unit=None)
+    offers = [
+        ProductOffer(
+            product_name="Кафе 3 в 1",
+            store_id="brand:Lidl",
+            store_brand="Lidl",
+            price_bgn=1.20,
+            unit_metric="1 pcs",
+            source="kolkostruva_promo",
+            confidence=0.9,
+        ),
+    ]
+    baselines = [
+        BaselinePrice(
+            product_name="Кафемляно",
+            price_bgn=3.50,
+            unit_metric="1 pcs",
+            source="kolkostruva_baseline",
+            confidence=0.95,
+            seller_name="Kaufland",
+        ),
+    ]
+    result = rank_stores(shopping_list=[item], offers=offers, baselines=baselines)
+    store_ids = {basket.store_id for basket in result.ranked_baskets}
+    assert "brand:Lidl" in store_ids
+    assert "brand:Kaufland" in store_ids
+
+    kaufland = next(
+        b for b in result.ranked_baskets if b.store_id == "brand:Kaufland"
+    )
+    assert kaufland.is_complete
+    assert kaufland.total_bgn == pytest.approx(3.50)
+    assert kaufland.line_items[0].source == "kolkostruva_baseline"
+
+
+def test_rank_stores_baseline_only_chain_does_not_borrow_other_chain_price() -> None:
+    """Kaufland's basket must use Kaufland's own baseline, not Lidl's cheaper
+    one — a store's price should never be someone else's price in disguise."""
+    item = ShoppingItem(name="кафе", quantity=1.0, preferred_unit=None)
+    baselines = [
+        BaselinePrice(
+            product_name="Кафе мляно",
+            price_bgn=2.00,
+            unit_metric="1 pcs",
+            source="kolkostruva_baseline",
+            confidence=0.95,
+            seller_name="Lidl",
+        ),
+        BaselinePrice(
+            product_name="Кафе мляно",
+            price_bgn=4.00,
+            unit_metric="1 pcs",
+            source="kolkostruva_baseline",
+            confidence=0.95,
+            seller_name="Kaufland",
+        ),
+    ]
+    result = rank_stores(shopping_list=[item], offers=[], baselines=baselines)
+    by_store = {b.store_id: b for b in result.ranked_baskets}
+    assert by_store["brand:Lidl"].total_bgn == pytest.approx(2.00)
+    assert by_store["brand:Kaufland"].total_bgn == pytest.approx(4.00)
+
     totals = [basket.total_bgn for basket in result.ranked_baskets]
     assert totals == sorted(totals)
     assert result.ranked_baskets[0].is_complete is True

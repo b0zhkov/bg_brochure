@@ -11,7 +11,7 @@ from typing import Any
 from psycopg import Connection
 
 from bg_brochure.config import PROJECT_ROOT
-from bg_brochure.constants import INGEST_REPORT_RELATIVE_PATH
+from bg_brochure.constants import INGEST_REPORT_RELATIVE_PATH, KOLKOSTRUVA_REPORT_RELATIVE_PATH
 from bg_brochure.ingest.extract_product_page import is_known_retail_seller
 from bg_brochure.ranking.brands import canonicalize_brand
 
@@ -45,6 +45,7 @@ DEFAULT_SLO_MIN_LIVE_PROMOS = 50
 DEFAULT_SLO_MIN_FOOD_CHAIN = 5  # min active promos per core food chain
 DEFAULT_SLO_MIN_ELECTRONICS_PEER = 3  # min per electronics chain before "thin"
 DEFAULT_SLO_MAX_INGEST_AGE_HOURS = 96  # fail strict if last ingest older
+DEFAULT_SLO_MAX_KOLKOSTRUVA_AGE_HOURS = 48  # official feed publishes daily
 DEFAULT_SLO_MAX_MISSING_VECTOR_RATIO = 0.15  # 15% of active
 
 
@@ -88,6 +89,8 @@ class CatalogStatus:
     thin_food_chains: list[str] = field(default_factory=list)
     last_ingest_report: dict[str, Any] | None = None
     ingest_age_hours: float | None = None
+    last_kolkostruva_report: dict[str, Any] | None = None
+    kolkostruva_age_hours: float | None = None
     checked_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     healthy: bool = False
     slo_ok: bool = False
@@ -196,6 +199,15 @@ def collect_catalog_status(connection: Connection) -> CatalogStatus:
         except (OSError, json.JSONDecodeError, TypeError):
             status.warnings.append(f"could not read {report_path}")
 
+    kolkostruva_report_path = PROJECT_ROOT / KOLKOSTRUVA_REPORT_RELATIVE_PATH
+    if kolkostruva_report_path.is_file():
+        try:
+            status.last_kolkostruva_report = json.loads(
+                kolkostruva_report_path.read_text(encoding="utf-8")
+            )
+        except (OSError, json.JSONDecodeError, TypeError):
+            status.warnings.append(f"could not read {kolkostruva_report_path}")
+
     # Ingest age: freshest of broshura report, brochure extracts, catalog activity
     age_candidates: list[datetime] = []
     if status.last_ingest_report:
@@ -239,6 +251,27 @@ def collect_catalog_status(connection: Connection) -> CatalogStatus:
         status.ingest_age_hours = (now - newest).total_seconds() / 3600.0
     elif status.last_ingest_report is None:
         status.warnings.append("no recent catalog activity timestamp")
+
+    # kolkostruva is tracked separately from the generic ingest age above:
+    # it's the primary/authoritative source, and pooling it into the same
+    # "freshest of any source" figure would hide it going stale behind a
+    # same-day broshura/brochure refresh.
+    if status.last_kolkostruva_report:
+        finished = status.last_kolkostruva_report.get("finished_at")
+        if finished:
+            try:
+                finished_dt = datetime.fromisoformat(
+                    str(finished).replace("Z", "+00:00")
+                )
+                if finished_dt.tzinfo is None:
+                    finished_dt = finished_dt.replace(tzinfo=timezone.utc)
+                status.kolkostruva_age_hours = (
+                    now - finished_dt.astimezone(timezone.utc)
+                ).total_seconds() / 3600.0
+            except (TypeError, ValueError):
+                status.warnings.append("could not parse last kolkostruva finished_at")
+    else:
+        status.warnings.append("no kolkostruva ingest report — official feed never ran")
 
     if status.active_promotions == 0:
         status.warnings.append("no active promotions — reseed or ingest")
@@ -304,6 +337,10 @@ def evaluate_slo_violations(status: CatalogStatus) -> list[str]:
     max_age = _env_float(
         "BG_BROCHURE_SLO_MAX_INGEST_AGE_HOURS", DEFAULT_SLO_MAX_INGEST_AGE_HOURS
     )
+    max_kolkostruva_age = _env_float(
+        "BG_BROCHURE_SLO_MAX_KOLKOSTRUVA_AGE_HOURS",
+        DEFAULT_SLO_MAX_KOLKOSTRUVA_AGE_HOURS,
+    )
     max_missing_ratio = _env_float(
         "BG_BROCHURE_SLO_MAX_MISSING_VECTOR_RATIO",
         DEFAULT_SLO_MAX_MISSING_VECTOR_RATIO,
@@ -330,6 +367,13 @@ def evaluate_slo_violations(status: CatalogStatus) -> list[str]:
     elif status.ingest_age_hours > max_age:
         violations.append(
             f"last ingest age {status.ingest_age_hours:.1f}h > max {max_age:.0f}h"
+        )
+    if status.kolkostruva_age_hours is None:
+        violations.append("no kolkostruva ingest report (never ran or missing file)")
+    elif status.kolkostruva_age_hours > max_kolkostruva_age:
+        violations.append(
+            f"kolkostruva feed age {status.kolkostruva_age_hours:.1f}h "
+            f"> max {max_kolkostruva_age:.0f}h"
         )
     # Last ingest extracted nothing is a hard failure signal
     report = status.last_ingest_report or {}
@@ -387,6 +431,8 @@ def status_to_dict(status: CatalogStatus) -> dict[str, Any]:
         "thin_electronics_chains": list(status.thin_electronics_chains),
         "last_ingest_report": status.last_ingest_report,
         "ingest_age_hours": status.ingest_age_hours,
+        "last_kolkostruva_report": status.last_kolkostruva_report,
+        "kolkostruva_age_hours": status.kolkostruva_age_hours,
         "warnings": list(status.warnings),
         "checked_at": status.checked_at.isoformat(),
     }
@@ -407,6 +453,8 @@ def format_status_text(status: CatalogStatus) -> str:
     ]
     if status.ingest_age_hours is not None:
         lines.append(f"ingest_age_hours={status.ingest_age_hours:.1f}")
+    if status.kolkostruva_age_hours is not None:
+        lines.append(f"kolkostruva_age_hours={status.kolkostruva_age_hours:.1f}")
     if status.by_seller:
         top = list(status.by_seller.items())[:8]
         lines.append(

@@ -24,7 +24,12 @@ class ProductOffer:
 
 @dataclass(frozen=True, slots=True)
 class BaselinePrice:
-    """Store-agnostic reference price used to compute savings."""
+    """Reference (regular, non-discounted) price for savings and ranking.
+
+    seller_name attributes this price to one chain (e.g. official kolkostruva
+    daily retail prices, per chain). Older/other sources may leave it None —
+    a store-agnostic reference price, same as before this field existed.
+    """
 
     product_name: str
     price_bgn: float
@@ -32,3 +37,4 @@ class BaselinePrice:
     source: str = SOURCE_UNKNOWN
     confidence: float = MIN_CONFIDENCE_DEFAULT
     last_seen_price: float | None = None
+    seller_name: str | None = None

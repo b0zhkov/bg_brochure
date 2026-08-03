@@ -2,6 +2,7 @@
 Description=bg-brochure nightly refresh: brochure PDF download + 3-pass broshura ingest (food + electronics + quarantine)
 After=network-online.target postgresql.service docker.service
 Wants=network-online.target
+OnFailure=bg-brochure-alert@%n.service
 
 [Service]
 Type=oneshot

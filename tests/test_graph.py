@@ -354,69 +354,20 @@ def test_format_answer_app_exclusive_disclaimer() -> None:
     assert "приложението" in text or APP_EXCLUSIVE_DISCLAIMER_BG[:20] in text
 
 
-def test_format_answer_electronics_secondary_disclaimer() -> None:
-    """kolkostruva doesn't cover electronics — flag it as secondary/lower-trust."""
-    from bg_brochure.constants import ELECTRONICS_SECONDARY_DISCLAIMER_BG
+def test_format_answer_electronics_not_found_message() -> None:
+    """Product decision: electronics is excluded entirely (no legit price
+    source), so a fully-unmatched electronics query gets an honest,
+    category-specific explanation rather than the generic "not found"."""
     from bg_brochure.graph.format_answer import format_ranking_answer
 
     text = format_ranking_answer(
         {
-            "best_store_brand": "Zora",
-            "savings_bgn": 20.0,
-            "best_total_bgn": 479.0,
-            "baseline_cart_total_bgn": 499.0,
-            "ranked_baskets": [
-                {
-                    "store_brand": "Zora",
-                    "total_bgn": 479.0,
-                    "line_items": [
-                        {
-                            "is_matched": True,
-                            "item_name": "телевизор",
-                            "chosen_product_name": "Samsung UE43DU7172 Smart TV 43\"",
-                            "line_total_bgn": 479.0,
-                            "baseline_line_total_bgn": 499.0,
-                            "source": "broshura_bg",
-                            "confidence": 0.9,
-                        }
-                    ],
-                }
-            ],
+            "ranked_baskets": [],
+            "unmatched_names": ["телевизор"],
         }
     )
-    assert ELECTRONICS_SECONDARY_DISCLAIMER_BG in text
-
-
-def test_format_answer_no_electronics_disclaimer_for_groceries() -> None:
-    from bg_brochure.constants import ELECTRONICS_SECONDARY_DISCLAIMER_BG
-    from bg_brochure.graph.format_answer import format_ranking_answer
-
-    text = format_ranking_answer(
-        {
-            "best_store_brand": "Lidl",
-            "savings_bgn": 0.4,
-            "best_total_bgn": 2.0,
-            "baseline_cart_total_bgn": 2.4,
-            "ranked_baskets": [
-                {
-                    "store_brand": "Lidl",
-                    "total_bgn": 2.0,
-                    "line_items": [
-                        {
-                            "is_matched": True,
-                            "item_name": "мляко",
-                            "chosen_product_name": "Прясно мляко 1.5%",
-                            "line_total_bgn": 2.0,
-                            "baseline_line_total_bgn": 2.4,
-                            "source": "kolkostruva_promo",
-                            "confidence": 0.9,
-                        }
-                    ],
-                }
-            ],
-        }
-    )
-    assert ELECTRONICS_SECONDARY_DISCLAIMER_BG not in text
+    assert "техника" in text.casefold()
+    assert "телевизор" in text
 
 
 def test_eur_to_bgn_rate() -> None:

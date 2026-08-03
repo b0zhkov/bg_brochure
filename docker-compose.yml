@@ -22,5 +22,33 @@ services:
       timeout: 5s
       retries: 10
 
+  # Isolated database for local `pytest` runs only — never started by a plain
+  # `docker compose up` (profile-gated). tests/conftest.py refuses to run the
+  # destructive integration suite against DATABASE_URL unless TEST_DATABASE_URL
+  # points here; without this, pytest was reseeding fixture/demo rows into the
+  # real catalog on every local run.
+  db-test:
+    build:
+      context: ./docker/db
+    image: bg-brochure-db:pg16-postgis
+    container_name: bg-brochure-db-test
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${TEST_POSTGRES_DB:-bgbrochure_test}
+      POSTGRES_USER: ${TEST_POSTGRES_USER:-bgbrochure_test}
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:-bgbrochure_test_dev_change_me}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - bg_brochure_pgdata_test:/var/lib/postgresql/data
+      - ./sql/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TEST_POSTGRES_USER:-bgbrochure_test} -d ${TEST_POSTGRES_DB:-bgbrochure_test}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    profiles: ["test"]
+
 volumes:
   bg_brochure_pgdata:
+  bg_brochure_pgdata_test:

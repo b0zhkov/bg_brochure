@@ -58,9 +58,12 @@ def normalize_product_name(name: str) -> str:
 # or a different product (e.g. «сирене от краве мляко» for query «мляко»).
 _QUERY_FALSE_POSITIVE_MARKERS: dict[str, tuple[str, ...]] = {
     "мляко": (
-        "кисело",
+        # Stems (not full words) — retail data abbreviates freely
+        # ("Кис.мляко", "КИС МЛЯКО", "Кашк.кр.мляко"), so a full-word
+        # marker like "кисело" or "кашкавал" misses the abbreviated forms.
+        "кис",  # кисело/кис./КИС — yogurt, not fresh milk
+        "кашк",  # кашкавал/кашк. — cheese, not milk
         "сирене",
-        "кашкавал",
         "снежанка",
         "извара",
         "масло",
@@ -68,6 +71,12 @@ _QUERY_FALSE_POSITIVE_MARKERS: dict[str, tuple[str, ...]] = {
         "йогурт",
         "yogurt",
         "cheese",
+        "на прах",  # powdered milk — different product/unit dimension
+        "сапун",  # milk-scented soap, not milk
+        "шампоан",
+        "лосион",
+        "гел за душ",
+        "бисквит",  # milk/coffee-flavored biscuits, not milk
     ),
     "яйца": ("яйчен", "майонез", "паста"),
     "ориз": ("оризов", "оризови"),

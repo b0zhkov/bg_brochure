@@ -21,12 +21,29 @@ from bg_brochure.ranking.brands import (
 )
 
 
-def discover_store_ids(offers: list[ProductOffer]) -> list[str]:
-    """Unique store ids present in the offer catalog, stable order."""
+def discover_store_ids(
+    offers: list[ProductOffer],
+    baselines: list[BaselinePrice] | None = None,
+) -> list[str]:
+    """Unique store ids present in offers, plus chains known only from a
+    baseline (regular price, no active promo) — stable order, offers first.
+
+    Without this, a chain with only kolkostruva's regular price (no current
+    discount) would never appear as a ranked option at all.
+    """
+    from bg_brochure.ranking.brands import brand_store_id, canonicalize_brand
+
     seen: dict[str, None] = {}
     for offer in offers:
         if offer.store_id not in seen:
             seen[offer.store_id] = None
+    for baseline in baselines or ():
+        if not baseline.seller_name:
+            continue
+        brand = canonicalize_brand(baseline.seller_name) or baseline.seller_name
+        store_id = brand_store_id(brand)
+        if store_id not in seen:
+            seen[store_id] = None
     return list(seen.keys())
 
 
@@ -69,18 +86,18 @@ def rank_stores(
     """
     baseline_cart_total = compute_baseline_cart_total(shopping_list, baselines)
 
-    if not shopping_list or not offers:
+    if not shopping_list or (not offers and not baselines):
         return StoreRankingResult.empty(baseline_cart_total, currency_code)
 
     # One basket per chain (brochure prices are brand-level, not branch)
     offers = collapse_offers_to_brand_stores(offers)
 
-    store_ids = discover_store_ids(offers)
+    store_ids = discover_store_ids(offers, baselines)
     offers_by_store = group_offers_by_store(offers)
 
     baskets: list[StoreBasketTotal] = []
     for store_id in store_ids:
-        store_offers = offers_by_store[store_id]
+        store_offers = offers_by_store.get(store_id, [])
         basket = compute_store_basket(
             shopping_list=shopping_list,
             store_id=store_id,

@@ -115,10 +115,14 @@ def test_build_drafts_for_date_aggregates_min_price_per_city_and_dedupes_chains(
     baselines, offers, row_count = build_drafts_for_date(zip_path, date(2026, 7, 25))
     assert row_count == 4
 
-    by_name_city = {(b.product_name, b.city_label): b for b in baselines}
+    by_name_city = {
+        (b.product_name, b.city_label, b.seller_name): b for b in baselines
+    }
     assert len(baselines) == 3  # Lidl/Sofia, Lidl/Plovdiv, Kaufland/Sofia distinct
-    lidl_sofia = by_name_city[("Мляко (Lidl)", "Sofia")]
+    lidl_sofia = by_name_city[("Мляко", "Sofia", "Lidl")]
     assert lidl_sofia.price_bgn == eur_to_internal_bgn(2.10)  # cheapest Lidl store wins
+    kaufland_sofia = by_name_city[("Мляко", "Sofia", "Kaufland")]
+    assert kaufland_sofia.seller_name == "Kaufland"
 
     assert len(offers) == 1
     promo = offers[0]

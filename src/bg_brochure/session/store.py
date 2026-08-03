@@ -22,7 +22,14 @@ DEFAULT_MEMORY_ROOT = (
 )
 DEFAULT_SESSIONS_DIRNAME = "grocery-sessions"
 DEFAULT_PROFILES_DIRNAME = "grocery-profiles"
+DEFAULT_LISTS_DIRNAME = "grocery-lists"
 DEFAULT_LEGACY_SESSION = DEFAULT_MEMORY_ROOT / "grocery-session.json"
+
+# Saved/recurring shopping lists (peer-scoped, low-volume — same atomic
+# per-peer JSON pattern as sessions/profiles, not Postgres; see docs/RUNBOOK.md
+# reasoning if this ever needs to move to a DB table for cross-user queries).
+MAX_SAVED_LISTS_PER_PEER = 20
+MAX_LIST_NAME_LEN = 40
 
 # Safe peer token: alphanumerics, underscore, dash, colon → underscore
 _UNSAFE = re.compile(r"[^A-Za-z0-9._@+-]+")
@@ -31,6 +38,11 @@ _MAX_PEER_LEN = 128
 # Rate limit defaults (env override)
 DEFAULT_RATE_LIMIT_MAX = 40
 DEFAULT_RATE_LIMIT_WINDOW_S = 60.0
+
+# Feedback (wrong-price quarantine) is a destructive action on shared catalog
+# data — the generic chat rate limit above (40/60s) is far too loose for it.
+DEFAULT_FEEDBACK_RATE_LIMIT_MAX = 3
+DEFAULT_FEEDBACK_RATE_LIMIT_WINDOW_S = 86400.0  # 24h
 
 
 class RateLimitExceeded(Exception):
@@ -43,6 +55,10 @@ class RateLimitExceeded(Exception):
             f"rate limit exceeded for peer={peer_id!r}; "
             f"retry after {retry_after_s:.1f}s"
         )
+
+
+class FeedbackRateLimitExceeded(RateLimitExceeded):
+    """Raised when a peer exceeds the (much tighter) wrong-price report budget."""
 
 
 def sanitize_peer_id(raw: str | None) -> str | None:
@@ -87,6 +103,19 @@ def profile_path_for_peer(
     if not safe:
         raise ValueError("peer_id is empty after sanitize")
     return root / DEFAULT_PROFILES_DIRNAME / f"{safe}.json"
+
+
+def lists_path_for_peer(
+    peer_id: str,
+    *,
+    memory_root: Path | None = None,
+) -> Path:
+    """Saved shopping-lists JSON path for a peer."""
+    root = memory_root or DEFAULT_MEMORY_ROOT
+    safe = sanitize_peer_id(peer_id)
+    if not safe:
+        raise ValueError("peer_id is empty after sanitize")
+    return root / DEFAULT_LISTS_DIRNAME / f"{safe}.json"
 
 
 def resolve_paths(
@@ -196,6 +225,9 @@ def save_profile(path: Path, payload: dict[str, Any]) -> None:
         "request_times": payload.get(
             "request_times", existing.get("request_times") or []
         ),
+        "feedback_times": payload.get(
+            "feedback_times", existing.get("feedback_times") or []
+        ),
     }
     # Drop null city only if explicitly set to None via clear?
     atomic_write_json(path, document)
@@ -259,4 +291,144 @@ def check_rate_limit(
     if user_id:
         profile["user_id"] = user_id
     profile["updated_at"] = profile.get("updated_at")
+    atomic_write_json(profile_path, profile)
+
+
+def sanitize_list_name(raw: str | None) -> str | None:
+    """Casefolded, whitespace-collapsed lookup key for a saved-list name.
+
+    This is a dict key, not a filesystem path — the concern here is
+    case-insensitive lookup ("Мляко" == "мляко") and capping abuse-length
+    input, not path-traversal safety (unlike sanitize_peer_id).
+    """
+    if raw is None:
+        return None
+    text = " ".join(str(raw).split())
+    if not text:
+        return None
+    if len(text) > MAX_LIST_NAME_LEN:
+        text = text[:MAX_LIST_NAME_LEN]
+    return text.casefold()
+
+
+def load_lists(path: Path) -> dict[str, Any]:
+    """Load a peer's saved-lists document; always has a dict 'lists' key."""
+    document = load_json(path)
+    if not isinstance(document.get("lists"), dict):
+        document["lists"] = {}
+    return document
+
+
+def save_named_list(
+    path: Path,
+    *,
+    name: str,
+    items: list[dict[str, Any]],
+    updated_at: str | None = None,
+) -> bool:
+    """Save (or overwrite-by-name) one named list, atomically.
+
+    Evicts the least-recently-updated other list when this would push the
+    peer over MAX_SAVED_LISTS_PER_PEER, rather than silently refusing to
+    save for an otherwise-active user. Returns False only when `name`
+    sanitizes to empty (caller should treat that as invalid input).
+    """
+    key = sanitize_list_name(name)
+    if not key:
+        return False
+    document = load_lists(path)
+    lists: dict[str, Any] = document["lists"]
+    is_new = key not in lists
+    lists[key] = {
+        "display_name": " ".join(str(name).split())[:MAX_LIST_NAME_LEN],
+        "items": items,
+        "updated_at": updated_at,
+    }
+    if is_new and len(lists) > MAX_SAVED_LISTS_PER_PEER:
+        oldest_key = min(
+            (k for k in lists if k != key),
+            key=lambda k: lists[k].get("updated_at") or "",
+            default=None,
+        )
+        if oldest_key is not None:
+            del lists[oldest_key]
+    document["updated_at"] = updated_at
+    atomic_write_json(path, document)
+    return True
+
+
+def delete_named_list(path: Path, *, name: str) -> bool:
+    """Delete one named list; returns True if it existed."""
+    key = sanitize_list_name(name)
+    if not key:
+        return False
+    document = load_lists(path)
+    if key not in document["lists"]:
+        return False
+    del document["lists"][key]
+    atomic_write_json(path, document)
+    return True
+
+
+def _feedback_rate_limit_config() -> tuple[int, float]:
+    max_req = int(
+        os.environ.get(
+            "BG_BROCHURE_FEEDBACK_RATE_LIMIT_MAX", DEFAULT_FEEDBACK_RATE_LIMIT_MAX
+        )
+    )
+    window_s = float(
+        os.environ.get(
+            "BG_BROCHURE_FEEDBACK_RATE_LIMIT_WINDOW_S",
+            DEFAULT_FEEDBACK_RATE_LIMIT_WINDOW_S,
+        )
+    )
+    return max(1, max_req), max(1.0, window_s)
+
+
+def check_feedback_rate_limit(
+    profile_path: Path | None,
+    *,
+    user_id: str | None = None,
+    now: float | None = None,
+    enabled: bool = True,
+) -> None:
+    """Sliding-window limit for wrong-price reports — separate, much tighter
+    bucket than check_rate_limit() (stored under profile["feedback_times"]),
+    so ordinary shopping queries never consume or are consumed by this budget.
+
+    No-op when disabled, no profile path, or BG_BROCHURE_FEEDBACK_RATE_LIMIT=0.
+    Raises FeedbackRateLimitExceeded when over budget.
+    """
+    if not enabled or profile_path is None:
+        return
+    if os.environ.get("BG_BROCHURE_FEEDBACK_RATE_LIMIT", "1").strip() in {
+        "0",
+        "false",
+        "off",
+        "no",
+    }:
+        return
+
+    max_req, window_s = _feedback_rate_limit_config()
+    ts = time.time() if now is None else now
+    profile = load_profile(profile_path)
+    raw_times = profile.get("feedback_times") or []
+    times: list[float] = []
+    for item in raw_times:
+        try:
+            times.append(float(item))
+        except (TypeError, ValueError):
+            continue
+    cutoff = ts - window_s
+    times = [t for t in times if t >= cutoff]
+    if len(times) >= max_req:
+        oldest = min(times) if times else ts
+        retry_after = max(0.1, window_s - (ts - oldest))
+        raise FeedbackRateLimitExceeded(user_id or "unknown", retry_after)
+    times.append(ts)
+    if len(times) > max_req * 2:
+        times = times[-max_req * 2 :]
+    profile["feedback_times"] = times
+    if user_id:
+        profile["user_id"] = user_id
     atomic_write_json(profile_path, profile)

@@ -9,12 +9,18 @@ import pytest
 
 from bg_brochure.cli.shop_cli import run_shop_cli
 from bg_brochure.session.store import (
+    MAX_SAVED_LISTS_PER_PEER,
     RateLimitExceeded,
     check_rate_limit,
+    delete_named_list,
+    lists_path_for_peer,
+    load_lists,
     load_profile,
     load_session,
     resolve_paths,
+    sanitize_list_name,
     sanitize_peer_id,
+    save_named_list,
     save_profile,
     save_session,
     session_path_for_peer,
@@ -192,6 +198,68 @@ def test_city_saved_to_profile_not_shared_user_md(
     # Shared USER.md must not be mutated when --user-id is set
     text = user_md.read_text(encoding="utf-8")
     assert "Varna" not in text
+
+
+def test_sanitize_list_name() -> None:
+    assert sanitize_list_name("Мляко  седмица") == "мляко седмица"
+    assert sanitize_list_name("  ") is None
+    assert sanitize_list_name(None) is None
+    long_name = "x" * 100
+    assert len(sanitize_list_name(long_name)) == 40
+
+
+def test_save_load_delete_named_list(tmp_path: Path) -> None:
+    path = lists_path_for_peer("peer-lists-1", memory_root=tmp_path)
+    items = [{"name": "мляко", "quantity": 2.0, "preferred_unit": "l"}]
+
+    assert save_named_list(path, name="Седмична", items=items, updated_at="t1")
+    document = load_lists(path)
+    assert "седмична" in document["lists"]
+    assert document["lists"]["седмична"]["display_name"] == "Седмична"
+    assert document["lists"]["седмична"]["items"] == items
+
+    # Overwrite by (casefolded) name
+    new_items = [{"name": "яйца", "quantity": 6.0, "preferred_unit": "pcs"}]
+    assert save_named_list(path, name="седмична", items=new_items, updated_at="t2")
+    document = load_lists(path)
+    assert len(document["lists"]) == 1
+    assert document["lists"]["седмична"]["items"] == new_items
+
+    assert delete_named_list(path, name="Седмична")
+    document = load_lists(path)
+    assert "седмична" not in document["lists"]
+    assert delete_named_list(path, name="Седмична") is False
+
+
+def test_save_named_list_rejects_empty_name(tmp_path: Path) -> None:
+    path = lists_path_for_peer("peer-lists-2", memory_root=tmp_path)
+    assert save_named_list(path, name="   ", items=[], updated_at="t1") is False
+
+
+def test_save_named_list_evicts_oldest_over_cap(tmp_path: Path) -> None:
+    path = lists_path_for_peer("peer-lists-3", memory_root=tmp_path)
+    for i in range(MAX_SAVED_LISTS_PER_PEER):
+        save_named_list(path, name=f"list-{i}", items=[], updated_at=f"t{i:03d}")
+    document = load_lists(path)
+    assert len(document["lists"]) == MAX_SAVED_LISTS_PER_PEER
+    assert "list-0" in document["lists"]
+
+    # One more over the cap evicts the least-recently-updated (list-0)
+    save_named_list(
+        path, name="list-new", items=[], updated_at=f"t{MAX_SAVED_LISTS_PER_PEER:03d}"
+    )
+    document = load_lists(path)
+    assert len(document["lists"]) == MAX_SAVED_LISTS_PER_PEER
+    assert "list-0" not in document["lists"]
+    assert "list-new" in document["lists"]
+
+
+def test_lists_isolated_per_peer(tmp_path: Path) -> None:
+    path_a = lists_path_for_peer("peer_a", memory_root=tmp_path)
+    path_b = lists_path_for_peer("peer_b", memory_root=tmp_path)
+    save_named_list(path_a, name="списък", items=[{"name": "хляб"}], updated_at="t1")
+    assert load_lists(path_b)["lists"] == {}
+    assert "списък" in load_lists(path_a)["lists"]
 
 
 def test_rate_limit_exceeded(tmp_path: Path) -> None:

@@ -64,7 +64,14 @@ def search_catalog_for_list(
     min_confidence: float = DEFAULT_MIN_CONFIDENCE,
     use_vector: bool | None = None,
 ) -> CatalogSearchResult:
-    """Find active promotions and baselines for each list item (hybrid)."""
+    """Find active promotions and baselines for each list item (hybrid).
+
+    Batches the exact/substring lookups across the whole list into a small,
+    constant number of round trips (instead of up to 4 queries *per item*),
+    since this runs on every Telegram message. The (rare, opt-in) vector
+    fallback stays per-item — it only fires for items still unmatched after
+    the batched exact+substring pass, exactly as before.
+    """
     if use_vector is None:
         use_vector = default_use_vector()
     active_as_of = utc_now()
@@ -72,25 +79,103 @@ def search_catalog_for_list(
     all_baselines: list[BaselinePrice] = []
     unmatched_names: list[str] = []
 
+    from bg_brochure.ingest.price_sanity import (
+        detect_product_category,
+        is_electronics_category,
+    )
+    from bg_brochure.ranking.offer_quality import filter_rankable_offers
+    from bg_brochure.ranking.product_identity import filter_offers_by_query_identity
+
+    rankable_items: list[ShoppingItem] = []
     for item in shopping_list:
-        raw_offers = filter_credible_offers(
-            fetch_offers_hybrid(
+        # Electronics has no legitimate price source (kolkostruva's mandate
+        # is grocery/drugstore only, by law — see docs/tech_stores.md) and
+        # was previously shown as a lower-confidence secondary category.
+        # Product decision: don't show it at all, to keep every reply
+        # backed by real data and avoid inventing/guessing tech prices.
+        if is_electronics_category(detect_product_category(item.name)):
+            unmatched_names.append(item.name)
+            continue
+        rankable_items.append(item)
+
+    if not rankable_items:
+        return CatalogSearchResult(
+            offers=dedupe_offers(all_offers),
+            baselines=dedupe_baselines(all_baselines),
+            unmatched_names=unmatched_names,
+            active_as_of=active_as_of,
+        )
+
+    keys_by_item = {id(item): normalize_product_name(item.name) for item in rankable_items}
+    all_keys = list(keys_by_item.values())
+
+    offer_exact = fetch_active_offers_exact_batch(
+        connection=connection,
+        normalized_names=all_keys,
+        city=city,
+        min_confidence=min_confidence,
+        active_as_of=active_as_of,
+    )
+    offer_sub = fetch_active_offers_substring_batch(
+        connection=connection,
+        needles=all_keys,
+        city=city,
+        min_confidence=min_confidence,
+        active_as_of=active_as_of,
+    )
+    baseline_exact = fetch_baselines_exact_batch(
+        connection=connection,
+        normalized_names=all_keys,
+        city=city,
+        min_confidence=min_confidence,
+    )
+    baseline_sub = fetch_baselines_substring_batch(
+        connection=connection,
+        needles=all_keys,
+        city=city,
+        min_confidence=min_confidence,
+    )
+
+    # Same rule as the old fetch_baselines_hybrid: an item with no city-scoped
+    # baseline match falls back to city-wide (NULL city_label) — batched here
+    # for just the items that actually need it, not the whole list again.
+    wide_needed: set[str] = set()
+    if city:
+        for key in all_keys:
+            merged = dedupe_baselines(baseline_exact.get(key, []) + baseline_sub.get(key, []))
+            if not merged:
+                wide_needed.add(key)
+    baseline_exact_wide: dict[str, list[BaselinePrice]] = {}
+    baseline_sub_wide: dict[str, list[BaselinePrice]] = {}
+    if wide_needed:
+        baseline_exact_wide = fetch_baselines_exact_batch(
+            connection=connection,
+            normalized_names=list(wide_needed),
+            city=None,
+            min_confidence=min_confidence,
+        )
+        baseline_sub_wide = fetch_baselines_substring_batch(
+            connection=connection,
+            needles=list(wide_needed),
+            city=None,
+            min_confidence=min_confidence,
+        )
+
+    for item in rankable_items:
+        key = keys_by_item[id(item)]
+
+        merged_offers = dedupe_offers(offer_exact.get(key, []) + offer_sub.get(key, []))
+        if not merged_offers and use_vector:
+            merged_offers = fetch_active_offers_by_vector(
                 connection=connection,
                 product_name=item.name,
                 city=city,
                 min_confidence=min_confidence,
                 active_as_of=active_as_of,
-                use_vector=use_vector,
             )
-        )
+        raw_offers = filter_credible_offers(merged_offers)
         # Drop SQL substring false friends early (кисело for «мляко», cheese, …)
         # and enforce model/SKU identity when the query is specific.
-        from bg_brochure.ranking.product_identity import (
-            filter_offers_by_query_identity,
-        )
-
-        from bg_brochure.ranking.offer_quality import filter_rankable_offers
-
         item_offers = [
             offer
             for offer in raw_offers
@@ -98,20 +183,36 @@ def search_catalog_for_list(
         ]
         item_offers = filter_rankable_offers(item_offers)
         item_offers = filter_offers_by_query_identity(item_offers, item.name)
-        raw_baselines = filter_credible_baselines(
-            fetch_baselines_hybrid(
+
+        merged_baselines = dedupe_baselines(
+            baseline_exact.get(key, []) + baseline_sub.get(key, [])
+        )
+        if not merged_baselines and city:
+            merged_baselines = dedupe_baselines(
+                baseline_exact_wide.get(key, []) + baseline_sub_wide.get(key, [])
+            )
+        if not merged_baselines and use_vector:
+            vector_hits = fetch_baselines_by_vector(
                 connection=connection,
                 product_name=item.name,
                 city=city,
                 min_confidence=min_confidence,
-                use_vector=use_vector,
             )
-        )
+            if not vector_hits and city:
+                vector_hits = fetch_baselines_by_vector(
+                    connection=connection,
+                    product_name=item.name,
+                    city=None,
+                    min_confidence=min_confidence,
+                )
+            merged_baselines = vector_hits
+        raw_baselines = filter_credible_baselines(merged_baselines)
         item_baselines = [
             baseline
             for baseline in raw_baselines
             if product_name_matches_query(baseline.product_name, item.name)
         ]
+
         all_offers.extend(item_offers)
         all_baselines.extend(item_baselines)
         if not item_offers and not item_baselines:
@@ -125,105 +226,81 @@ def search_catalog_for_list(
     )
 
 
-def fetch_offers_hybrid(
+def _like_escape(text: str) -> str:
+    """Escape LIKE wildcards in user text (backslash is the default LIKE escape)."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def fetch_active_offers_exact_batch(
     connection: Connection,
-    product_name: str,
+    normalized_names: list[str],
     city: str | None,
     min_confidence: float,
     active_as_of: datetime,
-    use_vector: bool,
-) -> list[ProductOffer]:
-    """Exact + substring (pack variants / tech titles); optional vector if empty.
-
-    Exact-only miss would drop «яйца M размер» when «яйца» exact rows exist,
-    so substring results are always merged with exact hits.
+) -> dict[str, list[ProductOffer]]:
+    """Exact-name offer fetch for a whole shopping list in one round trip."""
+    unique_names = sorted(set(normalized_names))
+    if not unique_names:
+        return {}
+    sql = _OFFER_SELECT + """
+        WHERE lower(trim(p.product_name)) = ANY(%s)
+          AND p.valid_until >= %s
+          AND p.confidence >= %s
     """
-    exact = fetch_active_offers_for_name(
-        connection=connection,
-        product_name=product_name,
-        city=city,
-        min_confidence=min_confidence,
-        active_as_of=active_as_of,
-    )
-    substring = fetch_active_offers_substring(
-        connection=connection,
-        product_name=product_name,
-        city=city,
-        min_confidence=min_confidence,
-        active_as_of=active_as_of,
-    )
-    merged = dedupe_offers(exact + substring)
-    if merged:
-        return merged
-    if not use_vector:
-        return []
-    return fetch_active_offers_by_vector(
-        connection=connection,
-        product_name=product_name,
-        city=city,
-        min_confidence=min_confidence,
-        active_as_of=active_as_of,
-    )
+    params: list[object] = [unique_names, active_as_of, min_confidence]
+    sql, params = append_city_filter(sql, params, city, column="p.city_label")
+
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        rows = cursor.fetchall()
+
+    by_name: dict[str, list[ProductOffer]] = {name: [] for name in unique_names}
+    for row in rows:
+        key = str(row["product_name"]).strip().casefold()
+        if key in by_name:
+            by_name[key].append(row_to_product_offer(row))
+    return by_name
 
 
-def fetch_baselines_hybrid(
+def fetch_active_offers_substring_batch(
     connection: Connection,
-    product_name: str,
+    needles: list[str],
     city: str | None,
     min_confidence: float,
-    use_vector: bool,
-) -> list[BaselinePrice]:
-    """Exact → substring → optional vector for baselines.
+    active_as_of: datetime,
+    limit_per_needle: int = 80,
+) -> dict[str, list[ProductOffer]]:
+    """Substring offer fetch for a whole shopping list in one round trip.
 
-    City-scoped miss falls back to city-wide (NULL city_label) baselines so
-    savings still work when promo is local but baseline is national/demo.
+    Example: needle «телевизор» matches «Телевизор Crown 43FB12AWF SMART TV…».
+    Needles shorter than 3 chars are dropped (same floor as single-item search).
     """
-    exact = fetch_baselines_for_name(
-        connection=connection,
-        product_name=product_name,
-        city=city,
-        min_confidence=min_confidence,
-    )
-    if not exact and city:
-        exact = fetch_baselines_for_name(
-            connection=connection,
-            product_name=product_name,
-            city=None,
-            min_confidence=min_confidence,
-        )
-    if exact:
-        return exact
-    sub = fetch_baselines_substring(
-        connection=connection,
-        product_name=product_name,
-        city=city,
-        min_confidence=min_confidence,
-    )
-    if not sub and city:
-        sub = fetch_baselines_substring(
-            connection=connection,
-            product_name=product_name,
-            city=None,
-            min_confidence=min_confidence,
-        )
-    if sub:
-        return sub
-    if not use_vector:
-        return []
-    vector_hits = fetch_baselines_by_vector(
-        connection=connection,
-        product_name=product_name,
-        city=city,
-        min_confidence=min_confidence,
-    )
-    if vector_hits or not city:
-        return vector_hits
-    return fetch_baselines_by_vector(
-        connection=connection,
-        product_name=product_name,
-        city=None,
-        min_confidence=min_confidence,
-    )
+    unique_needles = sorted({n.strip() for n in needles if len(n.strip()) >= 3})
+    if not unique_needles:
+        return {}
+    patterns = [f"%{_like_escape(n)}%" for n in unique_needles]
+    sql = _OFFER_SELECT + """
+        WHERE lower(p.product_name) LIKE ANY(%s)
+          AND p.valid_until >= %s
+          AND p.confidence >= %s
+    """
+    params: list[object] = [patterns, active_as_of, min_confidence]
+    sql, params = append_city_filter(sql, params, city, column="p.city_label")
+    sql += " ORDER BY p.price_bgn ASC LIMIT %s"
+    params.append(limit_per_needle * len(unique_needles))
+
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        rows = cursor.fetchall()
+
+    by_needle: dict[str, list[ProductOffer]] = {n: [] for n in unique_needles}
+    for row in rows:
+        name_low = str(row["product_name"]).casefold()
+        offer = row_to_product_offer(row)
+        for needle in unique_needles:
+            if needle in name_low and len(by_needle[needle]) < limit_per_needle:
+                by_needle[needle].append(offer)
+    return by_needle
 
 
 _OFFER_SELECT = """
@@ -242,66 +319,6 @@ _OFFER_SELECT = """
         FROM promotions p
         LEFT JOIN stores s ON s.id = p.specific_store_id
 """
-
-
-def fetch_active_offers_for_name(
-    connection: Connection,
-    product_name: str,
-    city: str | None,
-    min_confidence: float,
-    active_as_of: datetime,
-) -> list[ProductOffer]:
-    """Query active promotions for one product name (exact)."""
-    normalized_name = normalize_product_name(product_name)
-    sql = _OFFER_SELECT + """
-        WHERE lower(trim(p.product_name)) = %s
-          AND p.valid_until >= %s
-          AND p.confidence >= %s
-    """
-    params: list[object] = [normalized_name, active_as_of, min_confidence]
-    sql, params = append_city_filter(sql, params, city, column="p.city_label")
-
-    with connection.cursor() as cursor:
-        cursor.execute(sql, params)
-        rows = cursor.fetchall()
-    return [row_to_product_offer(row) for row in rows]
-
-
-def fetch_active_offers_substring(
-    connection: Connection,
-    product_name: str,
-    city: str | None,
-    min_confidence: float,
-    active_as_of: datetime,
-    limit: int = 80,
-) -> list[ProductOffer]:
-    """Query promotions whose title *contains* the query (tech / long catalog names).
-
-    Example: query «телевизор» matches «Телевизор Crown 43FB12AWF SMART TV…».
-    Higher limit so multiple major chains (Kaufland, Billa, Lidl, …) all appear.
-    """
-    needle = normalize_product_name(product_name).strip()
-    if len(needle) < 3:
-        return []
-    # Avoid super-short accidental matches; escape LIKE wildcards in user text
-    escaped = (
-        needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    )
-    pattern = f"%{escaped}%"
-    sql = _OFFER_SELECT + """
-        WHERE lower(p.product_name) LIKE %s ESCAPE '\\'
-          AND p.valid_until >= %s
-          AND p.confidence >= %s
-    """
-    params: list[object] = [pattern, active_as_of, min_confidence]
-    sql, params = append_city_filter(sql, params, city, column="p.city_label")
-    sql += " ORDER BY p.price_bgn ASC LIMIT %s"
-    params.append(limit)
-
-    with connection.cursor() as cursor:
-        cursor.execute(sql, params)
-        rows = cursor.fetchall()
-    return [row_to_product_offer(row) for row in rows]
 
 
 def fetch_active_offers_by_vector(
@@ -357,70 +374,89 @@ def fetch_active_offers_by_vector(
     return [row_to_product_offer(row) for row in rows]
 
 
-def fetch_baselines_for_name(
-    connection: Connection,
-    product_name: str,
-    city: str | None,
-    min_confidence: float,
-) -> list[BaselinePrice]:
-    """Query baseline prices for one product name (exact)."""
-    normalized_name = normalize_product_name(product_name)
-    sql = """
+_BASELINE_SELECT = """
         SELECT
             product_name,
             price_bgn,
             unit_metric,
             source,
             confidence,
-            last_seen_price
+            last_seen_price,
+            seller_name
         FROM baseline_prices
-        WHERE lower(trim(product_name)) = %s
+"""
+
+
+def fetch_baselines_exact_batch(
+    connection: Connection,
+    normalized_names: list[str],
+    city: str | None,
+    min_confidence: float,
+) -> dict[str, list[BaselinePrice]]:
+    """Exact-name baseline fetch for a whole shopping list in one round trip."""
+    unique_names = sorted(set(normalized_names))
+    if not unique_names:
+        return {}
+    sql = _BASELINE_SELECT + """
+        WHERE lower(trim(product_name)) = ANY(%s)
           AND confidence >= %s
     """
-    params: list[object] = [normalized_name, min_confidence]
+    params: list[object] = [unique_names, min_confidence]
     sql, params = append_city_filter(sql, params, city, column="city_label")
 
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
         rows = cursor.fetchall()
-    return [row_to_baseline(row) for row in rows]
+
+    by_name: dict[str, list[BaselinePrice]] = {name: [] for name in unique_names}
+    for row in rows:
+        key = str(row["product_name"]).strip().casefold()
+        if key in by_name:
+            by_name[key].append(row_to_baseline(row))
+    return by_name
 
 
-def fetch_baselines_substring(
+def fetch_baselines_substring_batch(
     connection: Connection,
-    product_name: str,
+    needles: list[str],
     city: str | None,
     min_confidence: float,
-    limit: int = 20,
-) -> list[BaselinePrice]:
-    """Baselines whose product_name contains the query string."""
-    needle = normalize_product_name(product_name).strip()
-    if len(needle) < 3:
-        return []
-    escaped = (
-        needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    )
-    pattern = f"%{escaped}%"
-    sql = """
-        SELECT
-            product_name,
-            price_bgn,
-            unit_metric,
-            source,
-            confidence,
-            last_seen_price
-        FROM baseline_prices
-        WHERE lower(product_name) LIKE %s ESCAPE '\\'
+    limit_per_needle: int = 300,
+) -> dict[str, list[BaselinePrice]]:
+    """Substring baseline fetch for a whole shopping list in one round trip.
+
+    High per-needle limit: with kolkostruva's per-chain daily catalog, a
+    common bare query («мляко») can have hundreds of rows across product
+    variants (yogurt, fresh milk, …) and chains — a low limit ordered by
+    price would skew heavily toward one variant, crowding out every chain's
+    fresh-milk row before the caller's name-relevance filter even runs.
+    Needles shorter than 3 chars are dropped (same floor as single-item search).
+    """
+    unique_needles = sorted({n.strip() for n in needles if len(n.strip()) >= 3})
+    if not unique_needles:
+        return {}
+    patterns = [f"%{_like_escape(n)}%" for n in unique_needles]
+    sql = _BASELINE_SELECT + """
+        WHERE lower(product_name) LIKE ANY(%s)
           AND confidence >= %s
     """
-    params: list[object] = [pattern, min_confidence]
+    params: list[object] = [patterns, min_confidence]
     sql, params = append_city_filter(sql, params, city, column="city_label")
     sql += " ORDER BY price_bgn ASC LIMIT %s"
-    params.append(limit)
+    params.append(limit_per_needle * len(unique_needles))
+
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
         rows = cursor.fetchall()
-    return [row_to_baseline(row) for row in rows]
+
+    by_needle: dict[str, list[BaselinePrice]] = {n: [] for n in unique_needles}
+    for row in rows:
+        name_low = str(row["product_name"]).casefold()
+        baseline = row_to_baseline(row)
+        for needle in unique_needles:
+            if needle in name_low and len(by_needle[needle]) < limit_per_needle:
+                by_needle[needle].append(baseline)
+    return by_needle
 
 
 def fetch_baselines_by_vector(
@@ -445,6 +481,7 @@ def fetch_baselines_by_vector(
             source,
             confidence,
             last_seen_price,
+            seller_name,
             (product_vector <=> %s::vector) AS distance
         FROM baseline_prices
         WHERE product_vector IS NOT NULL
@@ -515,6 +552,7 @@ def row_to_baseline(row: dict) -> BaselinePrice:
     """Map a baseline_prices row to a BaselinePrice model."""
     last_seen_raw = row.get("last_seen_price")
     last_seen = float(last_seen_raw) if last_seen_raw is not None else None
+    seller = row.get("seller_name")
     return BaselinePrice(
         product_name=str(row["product_name"]),
         price_bgn=float(row["price_bgn"]),
@@ -522,6 +560,7 @@ def row_to_baseline(row: dict) -> BaselinePrice:
         source=str(row.get("source") or SOURCE_UNKNOWN),
         confidence=float(row.get("confidence") or 0.0),
         last_seen_price=last_seen,
+        seller_name=str(seller) if seller else None,
     )
 
 
@@ -542,13 +581,19 @@ def source_priority(source: str | None) -> int:
 
 
 def dedupe_baselines(baselines: list[BaselinePrice]) -> list[BaselinePrice]:
-    """Keep the most-trusted baseline per normalized product name.
+    """Keep the most-trusted baseline per (product name, chain).
 
-    Within the same trust tier, keep the first one seen (stable order).
+    Keyed on seller_name too (not just name) — kolkostruva gives one
+    baseline per chain, and collapsing them to a single row would lose
+    exactly the per-store price data the ranking engine needs. Within the
+    same trust tier, keep the first one seen (stable order).
     """
-    best: dict[str, BaselinePrice] = {}
+    best: dict[tuple[str, str], BaselinePrice] = {}
     for baseline in baselines:
-        key = normalize_product_name(baseline.product_name)
+        key = (
+            normalize_product_name(baseline.product_name),
+            (baseline.seller_name or "").casefold(),
+        )
         existing = best.get(key)
         if existing is None or source_priority(baseline.source) < source_priority(
             existing.source

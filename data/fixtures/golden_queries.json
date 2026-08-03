@@ -29,9 +29,7 @@
     "city": "Sofia",
     "confirmed": true,
     "expect": {
-      "must_rank": true,
-      "min_matched": 1,
-      "has_price_hint": true
+      "answer_regex": "не сравнявам цени за техника"
     }
   },
   {
@@ -40,8 +38,7 @@
     "city": "Sofia",
     "confirmed": true,
     "expect": {
-      "must_rank": true,
-      "min_matched": 1
+      "answer_regex": "не сравнявам цени за техника"
     }
   },
   {
@@ -104,9 +101,7 @@
     "city": "Sofia",
     "confirmed": true,
     "expect": {
-      "must_rank": true,
-      "min_matched": 1,
-      "answer_regex": "Samsung|samsung"
+      "answer_regex": "не сравнявам цени за техника"
     }
   },
   {

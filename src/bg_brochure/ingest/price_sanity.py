@@ -366,13 +366,17 @@ def quarantine_insane_promotions(
     """Expire active promotions that fail price sanity (soft quarantine).
 
     Sets ``valid_until`` to now-1h so they leave the active catalog without a
-    hard DELETE (keeps audit trail until GC).
+    hard DELETE (keeps audit trail until GC). Also records the change in
+    price_history (change_kind='quarantine_soft_expire') — distinct from a
+    normal expiry — since the row will otherwise be hard-deleted by GC ~1h
+    later with no record of *why* it left the active catalog.
     """
     as_of = datetime.now(timezone.utc)
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT id, product_name, price_bgn, unit_metric
+            SELECT id, product_name, price_bgn, unit_metric, valid_until,
+                   city_label, seller_name, specific_store_id, source, external_id
             FROM promotions
             WHERE valid_until >= %s
             ORDER BY id
@@ -382,17 +386,18 @@ def quarantine_insane_promotions(
         )
         rows = cursor.fetchall()
 
-    bad_ids: list[int] = []
+    bad_rows = []
     for row in rows:
         name = str(row["product_name"])
         price = float(row["price_bgn"])
         unit = str(row.get("unit_metric") or "1 pcs")
         if not is_price_credible(name, price, unit_metric=unit):
-            bad_ids.append(int(row["id"]))
+            bad_rows.append(row)
 
-    if dry_run or not bad_ids:
-        return {"scanned": len(rows), "quarantined": len(bad_ids), "dry_run": int(dry_run)}
+    if dry_run or not bad_rows:
+        return {"scanned": len(rows), "quarantined": len(bad_rows), "dry_run": int(dry_run)}
 
+    bad_ids = [int(row["id"]) for row in bad_rows]
     expired_at = as_of - timedelta(hours=1)
     with connection.cursor() as cursor:
         cursor.execute(
@@ -405,5 +410,34 @@ def quarantine_insane_promotions(
             (expired_at, bad_ids),
         )
         updated = int(cursor.rowcount)
+        for row in bad_rows:
+            cursor.execute(
+                """
+                INSERT INTO price_history (
+                    entity_type, entity_id, product_name, city_label,
+                    seller_name, specific_store_id, source, external_id,
+                    unit_metric, old_price_bgn, new_price_bgn,
+                    old_valid_until, new_valid_until, change_kind
+                )
+                VALUES (
+                    'promotion', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, 'quarantine_soft_expire'
+                )
+                """,
+                (
+                    row["id"],
+                    row["product_name"],
+                    row["city_label"],
+                    row["seller_name"],
+                    row["specific_store_id"],
+                    row["source"],
+                    row["external_id"],
+                    row["unit_metric"],
+                    row["price_bgn"],
+                    row["price_bgn"],
+                    row["valid_until"],
+                    expired_at,
+                ),
+            )
     connection.commit()
     return {"scanned": len(rows), "quarantined": updated, "dry_run": 0}

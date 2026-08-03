@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 
 import pytest
 
@@ -63,7 +64,49 @@ def test_search_excludes_expired_test_item(seeded_catalog: None) -> None:
     assert result.offers == []
 
 
+def test_search_excludes_electronics_entirely(seeded_catalog: None) -> None:
+    """Product decision: no legitimate price source for electronics, so it
+    must never surface — not even as a lower-confidence secondary result."""
+    shopping_list = [ShoppingItem(name="телевизор", quantity=1.0)]
+    with connection_context() as connection:
+        result = search_catalog_for_list(connection, shopping_list)
+    assert result.offers == []
+    assert result.baselines == []
+    assert result.unmatched_names == ["телевизор"]
+
+
+def test_search_catalog_for_list_query_count_bounded(
+    seeded_catalog: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Round trips must stay ~constant regardless of shopping-list length —
+    regression guard for the batched exact/substring rewrite in db/search.py
+    (previously up to 4 queries per item: 40+ round trips for a 10-item list)."""
+    shopping_list = [
+        ShoppingItem(name="мляко", quantity=1.0, preferred_unit="l"),
+        ShoppingItem(name="яйца", quantity=1.0, preferred_unit="pcs"),
+        ShoppingItem(name="хляб", quantity=1.0, preferred_unit=None),
+    ]
+    with connection_context() as connection:
+        call_count = {"n": 0}
+        original_cursor = connection.cursor
+
+        def counting_cursor(*args: object, **kwargs: object):
+            call_count["n"] += 1
+            return original_cursor(*args, **kwargs)
+
+        monkeypatch.setattr(connection, "cursor", counting_cursor)
+        result = search_catalog_for_list(connection, shopping_list, city="Sofia")
+
+    assert result.unmatched_names == []
+    # 4 batched queries (offer exact, offer substring, baseline exact,
+    # baseline substring), plus a small constant more only for items that
+    # need the city-wide baseline fallback — never one-query-per-item
+    # (which would scale with list length, e.g. ~12 for these 3 items).
+    assert call_count["n"] <= 8, f"expected O(1) queries, got {call_count['n']}"
+
+
 def test_gc_removes_expired_promotions(seeded_catalog: None) -> None:
+    before = datetime.now(timezone.utc)
     with connection_context() as connection:
         dry = delete_expired_promotions(connection, dry_run=True)
         assert dry.deleted_promotions >= 1
@@ -71,6 +114,17 @@ def test_gc_removes_expired_promotions(seeded_catalog: None) -> None:
         assert real.deleted_promotions >= 1
         after = delete_expired_promotions(connection, dry_run=True)
         assert after.deleted_promotions == 0
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS n FROM price_history
+                WHERE change_kind = 'expire_delete' AND recorded_at >= %s
+                """,
+                (before,),
+            )
+            row = cursor.fetchone()
+        assert int(row["n"]) == real.deleted_promotions
 
 
 def test_quote_cli_ranks_from_database(

@@ -11,6 +11,7 @@ from bg_brochure.models.shopping import ShoppingItem
 from bg_brochure.ranking.pricing import (
     effective_line_cost,
     select_baseline_for_item,
+    select_baseline_for_store_item,
     select_best_offer_for_item,
 )
 
@@ -26,10 +27,19 @@ def group_offers_by_store(
 
 
 def store_brand_for_id(store_id: str, offers: list[ProductOffer]) -> str:
-    """Return the brand label for a store from any of its offers."""
+    """Return the brand label for a store from any of its offers.
+
+    Falls back to decoding the synthetic "brand:<Name>" store id (see
+    ranking.brands.brand_store_id) for chains with only baseline coverage —
+    no offer to search, since they have no active promo.
+    """
     for offer in offers:
         if offer.store_id == store_id:
             return offer.store_brand
+    from bg_brochure.ranking.brands import BRAND_STORE_ID_PREFIX
+
+    if store_id.startswith(BRAND_STORE_ID_PREFIX):
+        return store_id[len(BRAND_STORE_ID_PREFIX) :]
     return store_id
 
 
@@ -37,17 +47,28 @@ def compute_line_for_store_item(
     item: ShoppingItem,
     store_offers: list[ProductOffer],
     baselines: list[BaselinePrice],
+    store_brand: str,
 ) -> LineItemCost:
     """Resolve offer + baseline and price one list item for one store."""
     selected_offer = select_best_offer_for_item(item, store_offers)
     preferred_name = (
         selected_offer.product_name if selected_offer is not None else None
     )
-    selected_baseline = select_baseline_for_item(
-        item,
-        baselines,
-        preferred_product_name=preferred_name,
-    )
+    if selected_offer is not None:
+        # Store has its own promo — align baseline the usual (model-aware) way.
+        selected_baseline = select_baseline_for_item(
+            item,
+            baselines,
+            preferred_product_name=preferred_name,
+        )
+    else:
+        # No promo here — this chain's own regular price is still a valid
+        # "buy it here for X" option, not just a savings reference.
+        selected_baseline = select_baseline_for_store_item(
+            item,
+            baselines,
+            store_brand,
+        )
     return effective_line_cost(item, selected_offer, selected_baseline)
 
 
@@ -87,7 +108,9 @@ def compute_store_basket(
 
     line_items: list[LineItemCost] = []
     for item in shopping_list:
-        line_cost = compute_line_for_store_item(item, store_offers, baselines)
+        line_cost = compute_line_for_store_item(
+            item, store_offers, baselines, store_brand
+        )
         line_items.append(line_cost)
 
     missing_names = collect_missing_item_names(line_items)

@@ -128,18 +128,35 @@ def quarantine_wrong_price(
     user_id: str | None = None,
     note: str | None = None,
 ) -> FeedbackResult:
-    """Quarantine one promo by id, or all active matches for product(+store)."""
+    """Quarantine one promo by id, or active matches for product(+store).
+
+    Free-text reports (no explicit promo_id) are capped tightly — 5 when a
+    store is named, 1 when it isn't — since a single report currently has no
+    way to confirm the reporter actually saw every matched row; the previous
+    unconditional limit=50 (with *no* store filter at all when store_query
+    was empty) let one message void up to 50 promotions across every chain.
+    """
     matched_ids: list[int] = []
+    previous_valid_until: dict[int, Any] = {}
     if promo_id is not None:
         matched_ids = [int(promo_id)]
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT valid_until FROM promotions WHERE id = %s", (promo_id,)
+            )
+            row = cursor.fetchone()
+        if row is not None:
+            previous_valid_until[int(promo_id)] = row["valid_until"]
     else:
+        cap = 5 if (store_query or "").strip() else 1
         rows = find_active_promotions(
             connection,
             product_query=product_query,
             store_query=store_query,
-            limit=50,
+            limit=cap,
         )
         matched_ids = [int(r["id"]) for r in rows]
+        previous_valid_until = {int(r["id"]): r["valid_until"] for r in rows}
 
     quarantined = quarantine_promotions_by_ids(
         connection,
@@ -172,6 +189,13 @@ def quarantine_wrong_price(
             "store_query": store_query,
             "promo_id": promo_id,
             "matched_ids": list(matched_ids),
+            # Original expiry per row, so a wrongly-quarantined promo can be
+            # restored by an operator — quarantine_promotions_by_ids overwrites
+            # valid_until with no other record of what it was.
+            "previous_valid_until": {
+                str(pid): (dt.isoformat() if dt is not None else None)
+                for pid, dt in previous_valid_until.items()
+            },
             "quarantined": quarantined if not dry_run else 0,
             "dry_run": dry_run,
             "reason": reason,

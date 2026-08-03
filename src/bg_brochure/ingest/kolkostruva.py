@@ -165,8 +165,17 @@ def iter_chain_rows(
     zip_path: Path,
     chain_matchers: dict[str, tuple[str, ...]] = KOLKOSTRUVA_CHAIN_MATCHERS,
     ekatte_to_city: dict[str, str] = KOLKOSTRUVA_EKATTE_TO_CITY,
+    errors: list[str] | None = None,
 ) -> list[KolkostruvaRow]:
-    """Parse every row for the target chains, dropping unsupported cities."""
+    """Parse every row for the target chains, dropping unsupported cities.
+
+    kolkostruva.bg occasionally publishes a truncated per-chain CSV inside an
+    otherwise well-formed daily ZIP (confirmed: a Billa file cut off mid
+    multi-byte character, matching ZIP CRC — the truncation happened upstream,
+    not in our download). One bad chain file must not lose the other ~200
+    chain files in the same day's ZIP, so decode/parse failures are isolated
+    per-file and reported via `errors` rather than raised.
+    """
     rows: list[KolkostruvaRow] = []
     with zipfile.ZipFile(zip_path) as archive:
         for name in archive.namelist():
@@ -189,37 +198,46 @@ def iter_chain_rows(
                     next(reader)  # header
                 except StopIteration:
                     continue
-                for record in reader:
-                    if len(record) < 7:
-                        continue
-                    ekatte, store_raw, product_name, product_code, category_code, retail_raw, promo_raw = record[:7]
-                    city = ekatte_to_city.get(ekatte.strip())
-                    if city is None:
-                        continue
-                    price_eur = _parse_price(retail_raw)
-                    if price_eur is None or price_eur <= 0:
-                        continue
-                    promo_eur = _parse_promo_price(promo_raw)
-                    if promo_eur is not None and promo_eur >= price_eur:
-                        promo_eur = None
-                    rows.append(
-                        KolkostruvaRow(
-                            chain=chain,
-                            city=city,
-                            store_raw=store_raw.strip(),
-                            product_name=product_name.strip(),
-                            product_code=product_code.strip(),
-                            category_code=category_code.strip(),
-                            price_eur=price_eur,
-                            promo_price_eur=promo_eur,
+                try:
+                    for record in reader:
+                        if len(record) < 7:
+                            continue
+                        ekatte, store_raw, product_name, product_code, category_code, retail_raw, promo_raw = record[:7]
+                        city = ekatte_to_city.get(ekatte.strip())
+                        if city is None:
+                            continue
+                        price_eur = _parse_price(retail_raw)
+                        if price_eur is None or price_eur <= 0:
+                            continue
+                        promo_eur = _parse_promo_price(promo_raw)
+                        if promo_eur is not None and promo_eur >= price_eur:
+                            promo_eur = None
+                        rows.append(
+                            KolkostruvaRow(
+                                chain=chain,
+                                city=city,
+                                store_raw=store_raw.strip(),
+                                product_name=product_name.strip(),
+                                product_code=product_code.strip(),
+                                category_code=category_code.strip(),
+                                price_eur=price_eur,
+                                promo_price_eur=promo_eur,
+                            )
                         )
-                    )
+                except (UnicodeDecodeError, csv.Error) as error:
+                    if errors is not None:
+                        errors.append(
+                            f"corrupt chain csv {name!r} ({chain}): "
+                            f"{type(error).__name__}: {error}"
+                        )
+                    continue
     return rows
 
 
 def build_drafts_for_date(
     zip_path: Path,
     observed_date: date,
+    errors: list[str] | None = None,
 ) -> tuple[list[IngestBaselineDraft], list[IngestOfferDraft], int]:
     """Aggregate one day's rows into baseline + promo drafts.
 
@@ -228,7 +246,7 @@ def build_drafts_for_date(
     reach the cheapest branch, and it matches how ranking already treats
     city-wide baselines/promos (city_label, no specific_store_id).
     """
-    rows = iter_chain_rows(zip_path)
+    rows = iter_chain_rows(zip_path, errors=errors)
     baseline_min: dict[tuple[str, str, str], tuple[float, str]] = {}
     promo_min: dict[tuple[str, str, str], tuple[float, str]] = {}
     for row in rows:
@@ -253,13 +271,14 @@ def build_drafts_for_date(
             continue
         baseline_drafts.append(
             IngestBaselineDraft(
-                product_name=f"{product_name} ({chain})",
+                product_name=product_name,
                 price_bgn=price_bgn,
                 unit_metric=unit_metric,
                 source=INGEST_SOURCE_KOLKOSTRUVA_BASELINE,
                 confidence=INGEST_CONFIDENCE_KOLKOSTRUVA_BASELINE,
                 city_label=city,
                 last_seen_price=price_bgn,
+                seller_name=chain,
             )
         )
 
@@ -318,7 +337,7 @@ def run_kolkostruva_ingest(
             result.fetched += 1
             try:
                 baseline_drafts, offer_drafts, row_count = build_drafts_for_date(
-                    zip_path, day
+                    zip_path, day, errors=result.errors
                 )
             except (zipfile.BadZipFile, OSError) as error:
                 result.errors.append(f"parse {zip_path.name}: {error}")

@@ -2,6 +2,7 @@
 Description=bg-brochure kolkostruva.bg official price feed ingest (КЗП чл. 55б)
 After=network-online.target postgresql.service docker.service
 Wants=network-online.target
+OnFailure=bg-brochure-alert@%n.service
 
 [Service]
 Type=oneshot

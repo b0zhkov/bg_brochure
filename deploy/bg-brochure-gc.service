@@ -1,0 +1,17 @@
+[Unit]
+Description=bg-brochure daily garbage collection (expire stale promotions)
+After=network-online.target postgresql.service docker.service
+Wants=network-online.target
+OnFailure=bg-brochure-alert@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/bg-brochure
+Environment=PATH=%h/.local/bin:%h/bg-brochure/.venv/bin:/usr/bin
+EnvironmentFile=-%h/.openclaw/bg-brochure.env
+ExecStart=%h/.local/bin/bg-brochure-gc --format json
+Nice=10
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

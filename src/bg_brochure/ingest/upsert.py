@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal
+from typing import Any
 
-from psycopg import Connection
+from psycopg import Connection, Cursor
 
 from bg_brochure.constants import (
     INGEST_CONFIDENCE_LIST_PRICE,
@@ -14,8 +16,73 @@ from bg_brochure.ingest.models import IngestBaselineDraft, IngestOfferDraft
 from bg_brochure.ranking.brands import canonicalize_brand
 
 
+def _price_changed(old_price_bgn: Decimal | float | None, new_price_bgn: float) -> bool:
+    """True on first insert or when the price actually moved.
+
+    Compares at the column's own NUMERIC(12,4) precision — no fuzzy
+    tolerance — so float/Decimal round-tripping doesn't manufacture a
+    history row for a price that didn't really change.
+    """
+    if old_price_bgn is None:
+        return True
+    return round(float(old_price_bgn), 4) != round(float(new_price_bgn), 4)
+
+
+def _record_price_history(
+    cursor: Cursor[Any],
+    *,
+    entity_type: str,
+    entity_id: int,
+    product_name: str,
+    city_label: str | None,
+    seller_name: str | None,
+    specific_store_id: str | None,
+    source: str,
+    external_id: str | None,
+    unit_metric: str,
+    old_price_bgn: Decimal | float | None,
+    new_price_bgn: float,
+    old_valid_until: datetime | None,
+    new_valid_until: datetime | None,
+    change_kind: str,
+) -> None:
+    cursor.execute(
+        """
+        INSERT INTO price_history (
+            entity_type, entity_id, product_name, city_label, seller_name,
+            specific_store_id, source, external_id, unit_metric,
+            old_price_bgn, new_price_bgn, old_valid_until, new_valid_until,
+            change_kind
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """,
+        (
+            entity_type,
+            entity_id,
+            product_name,
+            city_label,
+            seller_name,
+            specific_store_id,
+            source,
+            external_id,
+            unit_metric,
+            old_price_bgn,
+            new_price_bgn,
+            old_valid_until,
+            new_valid_until,
+            change_kind,
+        ),
+    )
+
+
 def upsert_promotion(connection: Connection, draft: IngestOfferDraft) -> None:
-    """Insert or update one promotion by (source, external_id)."""
+    """Insert or update one promotion by (source, external_id).
+
+    Writes a price_history row on first insert and on any real price/expiry
+    change — not on a same-price re-upsert (kolkostruva re-upserts nearly all
+    of its ~18k baselines daily even when nothing moved; logging every no-op
+    refresh would balloon the history table for zero information).
+    """
     seller = None
     if draft.seller_name:
         seller = canonicalize_brand(draft.seller_name) or str(draft.seller_name).strip()
@@ -23,7 +90,7 @@ def upsert_promotion(connection: Connection, draft: IngestOfferDraft) -> None:
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT id FROM promotions
+            SELECT id, price_bgn, valid_until, specific_store_id FROM promotions
             WHERE source = %s AND external_id = %s
             LIMIT 1
             """,
@@ -47,6 +114,7 @@ def upsert_promotion(connection: Connection, draft: IngestOfferDraft) -> None:
                     updated_at
                 )
                 VALUES (%s, %s, %s, %s, %s, NULL, %s, %s, %s, %s, NOW())
+                RETURNING id
                 """,
                 (
                     draft.product_name,
@@ -60,7 +128,28 @@ def upsert_promotion(connection: Connection, draft: IngestOfferDraft) -> None:
                     seller,
                 ),
             )
+            new_id = cursor.fetchone()["id"]
+            _record_price_history(
+                cursor,
+                entity_type="promotion",
+                entity_id=new_id,
+                product_name=draft.product_name,
+                city_label=draft.city_label,
+                seller_name=seller,
+                specific_store_id=None,
+                source=draft.source,
+                external_id=draft.external_id,
+                unit_metric=draft.unit_metric,
+                old_price_bgn=None,
+                new_price_bgn=draft.price_bgn,
+                old_valid_until=None,
+                new_valid_until=draft.valid_until,
+                change_kind="insert",
+            )
         else:
+            changed = _price_changed(existing["price_bgn"], draft.price_bgn) or (
+                existing["valid_until"] != draft.valid_until
+            )
             cursor.execute(
                 """
                 UPDATE promotions SET
@@ -85,34 +174,51 @@ def upsert_promotion(connection: Connection, draft: IngestOfferDraft) -> None:
                     existing["id"],
                 ),
             )
+            if changed:
+                _record_price_history(
+                    cursor,
+                    entity_type="promotion",
+                    entity_id=existing["id"],
+                    product_name=draft.product_name,
+                    city_label=draft.city_label,
+                    seller_name=seller,
+                    specific_store_id=existing["specific_store_id"],
+                    source=draft.source,
+                    external_id=draft.external_id,
+                    unit_metric=draft.unit_metric,
+                    old_price_bgn=existing["price_bgn"],
+                    new_price_bgn=draft.price_bgn,
+                    old_valid_until=existing["valid_until"],
+                    new_valid_until=draft.valid_until,
+                    change_kind="price_update",
+                )
 
 
 def upsert_baseline(connection: Connection, draft: IngestBaselineDraft) -> None:
-    """Insert or update one baseline by (source, lower(product_name), city)."""
+    """Insert or update one baseline by (source, lower(name), city, seller).
+
+    seller_name lets the same product/city carry one baseline per chain
+    (kolkostruva's per-chain daily regular price) instead of colliding into
+    a single store-agnostic row — city_label and seller_name both use
+    NULL-safe comparison so older sources without a chain still dedupe.
+
+    Writes a price_history row on first insert and on any real price change,
+    same no-op-suppression reasoning as upsert_promotion.
+    """
     city = draft.city_label
+    seller = draft.seller_name
     with connection.cursor() as cursor:
-        if city is None:
-            cursor.execute(
-                """
-                SELECT id FROM baseline_prices
-                WHERE source = %s
-                  AND lower(product_name) = lower(%s)
-                  AND city_label IS NULL
-                LIMIT 1
-                """,
-                (draft.source, draft.product_name),
-            )
-        else:
-            cursor.execute(
-                """
-                SELECT id FROM baseline_prices
-                WHERE source = %s
-                  AND lower(product_name) = lower(%s)
-                  AND city_label = %s
-                LIMIT 1
-                """,
-                (draft.source, draft.product_name, city),
-            )
+        cursor.execute(
+            """
+            SELECT id, price_bgn FROM baseline_prices
+            WHERE source = %s
+              AND lower(product_name) = lower(%s)
+              AND city_label IS NOT DISTINCT FROM %s
+              AND lower(seller_name) IS NOT DISTINCT FROM lower(%s)
+            LIMIT 1
+            """,
+            (draft.source, draft.product_name, city, seller),
+        )
         existing = cursor.fetchone()
         last_seen = (
             draft.last_seen_price
@@ -131,9 +237,11 @@ def upsert_baseline(connection: Connection, draft: IngestBaselineDraft) -> None:
                     source,
                     confidence,
                     last_seen_price,
-                    last_updated
+                    last_updated,
+                    seller_name
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
                 """,
                 (
                     draft.product_name,
@@ -144,9 +252,29 @@ def upsert_baseline(connection: Connection, draft: IngestBaselineDraft) -> None:
                     draft.confidence,
                     last_seen,
                     now,
+                    seller,
                 ),
             )
+            new_id = cursor.fetchone()["id"]
+            _record_price_history(
+                cursor,
+                entity_type="baseline",
+                entity_id=new_id,
+                product_name=draft.product_name,
+                city_label=city,
+                seller_name=seller,
+                specific_store_id=None,
+                source=draft.source,
+                external_id=None,
+                unit_metric=draft.unit_metric,
+                old_price_bgn=None,
+                new_price_bgn=draft.price_bgn,
+                old_valid_until=None,
+                new_valid_until=None,
+                change_kind="insert",
+            )
         else:
+            changed = _price_changed(existing["price_bgn"], draft.price_bgn)
             cursor.execute(
                 """
                 UPDATE baseline_prices SET
@@ -166,6 +294,24 @@ def upsert_baseline(connection: Connection, draft: IngestBaselineDraft) -> None:
                     existing["id"],
                 ),
             )
+            if changed:
+                _record_price_history(
+                    cursor,
+                    entity_type="baseline",
+                    entity_id=existing["id"],
+                    product_name=draft.product_name,
+                    city_label=city,
+                    seller_name=seller,
+                    specific_store_id=None,
+                    source=draft.source,
+                    external_id=None,
+                    unit_metric=draft.unit_metric,
+                    old_price_bgn=existing["price_bgn"],
+                    new_price_bgn=draft.price_bgn,
+                    old_valid_until=None,
+                    new_valid_until=None,
+                    change_kind="price_update",
+                )
 
 
 def baseline_from_offer_list_price(

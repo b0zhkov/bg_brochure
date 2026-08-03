@@ -10,6 +10,7 @@ from bg_brochure.ranking.pricing import (
     effective_line_cost,
     offer_source_preference,
     select_baseline_for_item,
+    select_baseline_for_store_item,
     select_best_offer_for_item,
 )
 
@@ -365,3 +366,44 @@ def test_select_baseline_for_item_matches_name() -> None:
     selected = select_baseline_for_item(item, [baseline])
     assert selected is not None
     assert selected.price_bgn == 2.80
+
+
+def test_effective_line_cost_skips_incompatible_unit_baseline_instead_of_crashing() -> None:
+    """A genuine name match with an incompatible unit dimension (e.g. dry
+    milk powder in grams vs a "2 l milk" request) must be treated as
+    non-priceable, not raise and crash the whole quote."""
+    item = ShoppingItem(name="мляко", quantity=2.0, preferred_unit="l")
+    incompatible = BaselinePrice(
+        product_name="Мляко на прах",
+        price_bgn=5.00,
+        unit_metric="400 g",
+    )
+    line = effective_line_cost(item, offer=None, baseline=incompatible)
+    assert line.is_matched is False
+
+
+def test_select_baseline_for_store_item_prefers_own_chain() -> None:
+    item = ShoppingItem(name="мляко")
+    lidl = BaselinePrice(
+        product_name="мляко",
+        price_bgn=2.00,
+        unit_metric="1 l",
+        seller_name="Lidl",
+    )
+    kaufland = BaselinePrice(
+        product_name="мляко",
+        price_bgn=4.00,
+        unit_metric="1 l",
+        seller_name="Kaufland",
+    )
+    selected = select_baseline_for_store_item(item, [lidl, kaufland], "Kaufland")
+    assert selected is not None
+    assert selected.price_bgn == 4.00
+
+
+def test_select_baseline_for_store_item_falls_back_to_unattributed() -> None:
+    item = ShoppingItem(name="мляко")
+    generic = BaselinePrice(product_name="мляко", price_bgn=2.50, unit_metric="1 l")
+    selected = select_baseline_for_store_item(item, [generic], "T-Market")
+    assert selected is not None
+    assert selected.price_bgn == 2.50

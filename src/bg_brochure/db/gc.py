@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from psycopg import Connection
+
+DEFAULT_PRICE_HISTORY_RETENTION_DAYS = 365
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,11 +66,64 @@ def delete_expired_promotions(
 
 
 def execute_delete_expired(connection: Connection, as_of: datetime) -> int:
-    """Run DELETE for expired promotions and return the rowcount."""
-    sql = "DELETE FROM promotions WHERE valid_until < %s"
+    """Run DELETE for expired promotions and return the rowcount.
+
+    Routes every deleted row through price_history in the same statement
+    (DELETE ... RETURNING feeding an INSERT ... SELECT) so an expiry leaves a
+    record instead of just vanishing — before this, GC hard-deleted rows with
+    no trace they ever existed.
+    """
+    sql = """
+        WITH deleted AS (
+            DELETE FROM promotions WHERE valid_until < %s
+            RETURNING id, product_name, city_label, seller_name,
+                      specific_store_id, source, external_id, unit_metric,
+                      price_bgn, valid_until
+        )
+        INSERT INTO price_history (
+            entity_type, entity_id, product_name, city_label, seller_name,
+            specific_store_id, source, external_id, unit_metric,
+            old_price_bgn, new_price_bgn, old_valid_until, new_valid_until,
+            change_kind
+        )
+        SELECT 'promotion', id, product_name, city_label, seller_name,
+               specific_store_id, source, external_id, unit_metric,
+               price_bgn, price_bgn, valid_until, valid_until, 'expire_delete'
+        FROM deleted
+    """
     with connection.cursor() as cursor:
         cursor.execute(sql, (as_of,))
         return int(cursor.rowcount)
+
+
+def prune_price_history(
+    connection: Connection,
+    retention_days: int = DEFAULT_PRICE_HISTORY_RETENTION_DAYS,
+    dry_run: bool = False,
+) -> int:
+    """Delete price_history rows older than retention_days.
+
+    price_history is the one append-only table with no natural expiry —
+    without this, it grows forever (kolkostruva alone can add real
+    price-change rows daily across ~18k+ baselines). A year is ample for a
+    trend feature; revisit BG_BROCHURE_PRICE_HISTORY_RETENTION_DAYS if that
+    assumption changes.
+    """
+    cutoff = utc_now() - timedelta(days=retention_days)
+    with connection.cursor() as cursor:
+        if dry_run:
+            cursor.execute(
+                "SELECT COUNT(*) AS count FROM price_history WHERE recorded_at < %s",
+                (cutoff,),
+            )
+            row = cursor.fetchone()
+            return int(row["count"]) if row is not None else 0
+        cursor.execute(
+            "DELETE FROM price_history WHERE recorded_at < %s", (cutoff,)
+        )
+        pruned = int(cursor.rowcount)
+    connection.commit()
+    return pruned
 
 
 def quarantine_uncredible_promotions(

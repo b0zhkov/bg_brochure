@@ -136,6 +136,34 @@ def test_product_name_milk_skips_yogurt_and_cheese() -> None:
     assert product_name_matches_query("Pilos Кисело мляко 400 г", "кисело мляко")
 
 
+def test_product_name_milk_skips_abbreviated_yogurt_and_powder() -> None:
+    """Reported bug: kolkostruva/retail data abbreviates «кисело» as «кис.»,
+    which slipped past the full-word filter; and powdered milk (grams) is a
+    different unit dimension than the liquid milk a bare query implies."""
+    from bg_brochure.ranking.units import product_name_matches_query
+
+    assert not product_name_matches_query("NN На хорото Кис.мляко 3,6% 400г", "мляко")
+    assert not product_name_matches_query(
+        "КИС МЛЯКО БЕЗ ЛАКТОЗА МАДЖАРОВ 3.6% 400Г", "мляко"
+    )
+    assert not product_name_matches_query(
+        "Моравица Кашк.кр.мляко вак.~700", "мляко"
+    )
+    assert not product_name_matches_query("Мляко на прах 400г", "мляко")
+
+
+def test_product_name_milk_skips_cosmetics_mentioning_milk() -> None:
+    """Reported bug: milk-scented soap ranked as the "cheapest milk"."""
+    from bg_brochure.ranking.units import product_name_matches_query
+
+    assert not product_name_matches_query(
+        "bevola твърд крем сапун мед мляко 150 г", "мляко"
+    )
+    assert not product_name_matches_query(
+        "185Г ОБИК. БИСКВИТИ МЛЯКО К КАФЕ ROSHEN", "мляко"
+    )
+
+
 def test_product_name_coffee_skips_coffee_machine() -> None:
     """Reported bug: «кафе» query matched «Кафеавтомат …» (an appliance)."""
     from bg_brochure.ranking.units import product_name_matches_query

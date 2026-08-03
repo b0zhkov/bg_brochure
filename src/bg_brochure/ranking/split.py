@@ -41,18 +41,22 @@ def build_line_cost_matrix(
     matrix: dict[tuple[str, str], LineItemCost] = {}
     for store_id in store_ids:
         store_offers = offers_by_store.get(store_id, [])
+        store_brand = store_brand_for_id(store_id, offers)
         for item in shopping_list:
-            line = compute_line_for_store_item(item, store_offers, baselines)
+            line = compute_line_for_store_item(
+                item, store_offers, baselines, store_brand
+            )
             matrix[(store_id, item.name)] = line
     return matrix
 
 
 def candidate_store_ids(
     offers: list[ProductOffer],
+    baselines: list[BaselinePrice] | None = None,
     limit: int = DEFAULT_SPLIT_CANDIDATE_LIMIT,
 ) -> list[str]:
     """Unique store ids capped for brute-force pair enumeration."""
-    all_ids = discover_store_ids(offers)
+    all_ids = discover_store_ids(offers, baselines)
     return all_ids[:limit]
 
 
@@ -272,7 +276,7 @@ def optimize_split_list(
     from the user (e.g. nearest branch distance per offer store brand).
     """
     baseline_total = compute_baseline_cart_total(shopping_list, baselines)
-    if not shopping_list or not offers:
+    if not shopping_list or (not offers and not baselines):
         return SplitComparisonResult(
             single_best=None,
             split_best=None,
@@ -284,7 +288,7 @@ def optimize_split_list(
             extra_travel_minutes=None,
         )
 
-    store_ids = candidate_store_ids(offers, limit=candidate_limit)
+    store_ids = candidate_store_ids(offers, baselines, limit=candidate_limit)
     line_matrix = build_line_cost_matrix(
         shopping_list, store_ids, offers, baselines
     )

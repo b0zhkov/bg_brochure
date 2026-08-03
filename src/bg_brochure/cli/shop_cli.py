@@ -47,11 +47,18 @@ from bg_brochure.graph.ui_hints import (
 from bg_brochure.logging_util import configure_logging, log_event, timed_operation
 from bg_brochure.session.store import (
     DEFAULT_MEMORY_ROOT,
+    FeedbackRateLimitExceeded,
     RateLimitExceeded,
+    check_feedback_rate_limit,
     check_rate_limit,
+    delete_named_list,
+    lists_path_for_peer,
+    load_lists,
     load_profile,
     load_session,
     resolve_paths,
+    sanitize_list_name,
+    save_named_list,
     save_profile,
     save_session,
 )
@@ -74,6 +81,22 @@ WRONG_PRICE_RE = re.compile(
 )
 STORE_IN_RE = re.compile(
     r"(?is)\s+(?:в|at|@)\s+(?P<store>[\w\-А-Яа-яЁё\"']+)\s*$",
+)
+# Saved/recurring shopping lists — «запази списъка като Седмична» / «save list Weekly»
+SAVE_LIST_RE = re.compile(
+    r"(?is)^\s*(?:запази\s+списъ(?:ка|к)|save\s+list)\s*(?:като|as)?\s*[:\-]?\s*(?P<name>.+)?\s*$",
+)
+# «моят списък Седмична» / «зареди списъка Седмична» / «load list Weekly»
+LOAD_LIST_RE = re.compile(
+    r"(?is)^\s*(?:мо(?:ят)\s+списък|зареди\s+списъ(?:ка|к)|load\s+list)\s*[:\-]?\s*(?P<name>.+)?\s*$",
+)
+# Bare «моите списъци» / «list lists» — no name, just enumerate saved lists
+LIST_NAMES_RE = re.compile(
+    r"(?is)^\s*(?:мои(?:те)?\s+списъци|list\s+lists|/list)\s*$",
+)
+# «изтрий списъка Седмична» / «delete list Weekly»
+DELETE_LIST_RE = re.compile(
+    r"(?is)^\s*(?:изтрий\s+списъ(?:ка|к)|delete\s+list)\s*[:\-]?\s*(?P<name>.+)?\s*$",
 )
 
 logger = configure_logging("bg_brochure.shop")
@@ -509,6 +532,139 @@ def run_shop_cli(argv: list[str] | None = None) -> int:
                     op["outcome"] = "admin_denied"
                     return emit(payload, args)
 
+            # Saved/recurring shopping lists — a session-management action,
+            # not a shopping-graph stage, so it's resolved here (same slot
+            # as the admin-price/wrong-price short-circuits) rather than in
+            # graph/build.py. The "load" branch is the one that falls
+            # through instead of returning: it populates `shopping_list` and
+            # lets the normal graph invocation below handle it exactly like
+            # a freshly typed list, so city-gating and the multi-item
+            # confirm stage keep working with no graph changes needed.
+            if message and peer_id:
+                lists_path = lists_path_for_peer(peer_id, memory_root=memory_root)
+
+                if LIST_NAMES_RE.match(message):
+                    document = load_lists(lists_path)
+                    names = sorted(
+                        str(entry.get("display_name") or key)
+                        for key, entry in document.get("lists", {}).items()
+                    )
+                    if names:
+                        listing = "\n".join(
+                            f"{i}. {n}" for i, n in enumerate(names, start=1)
+                        )
+                        final_answer = f"Твоите запазени списъци:\n{listing}"
+                    else:
+                        final_answer = (
+                            "Нямаш запазени списъци още. Запази текущия с "
+                            "«запази списъка като <име>»."
+                        )
+                    payload = {
+                        "ok": True,
+                        "stage": "list_names",
+                        "final_answer": final_answer,
+                        "user_id": peer_id,
+                    }
+                    op["outcome"] = "list_names"
+                    return emit(payload, args)
+
+                save_match = SAVE_LIST_RE.match(message)
+                if save_match:
+                    list_name = (save_match.group("name") or "").strip()
+                    current_list = session.get("shopping_list") or []
+                    if not list_name:
+                        payload = {
+                            "ok": False,
+                            "stage": "list_save",
+                            "final_answer": (
+                                "Кажи име за списъка: «запази списъка като <име>»."
+                            ),
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "list_save_need_name"
+                        return emit(payload, args)
+                    if not current_list:
+                        payload = {
+                            "ok": False,
+                            "stage": "list_save",
+                            "final_answer": (
+                                "Нямаш активен списък за запазване все още — "
+                                "напиши списък и го потвърди първо."
+                            ),
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "list_save_empty"
+                        return emit(payload, args)
+                    saved = save_named_list(
+                        lists_path,
+                        name=list_name,
+                        items=current_list,
+                        updated_at=datetime.now(timezone.utc).isoformat(),
+                    )
+                    if saved:
+                        payload = {
+                            "ok": True,
+                            "stage": "list_saved",
+                            "final_answer": (
+                                f"Запазих списъка «{list_name}» "
+                                f"({len(current_list)} продукта). "
+                                f"Кажи «моят списък {list_name}» за да го заредиш пак."
+                            ),
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "list_saved"
+                    else:
+                        payload = {
+                            "ok": False,
+                            "stage": "list_save",
+                            "final_answer": "Невалидно име за списък.",
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "list_save_invalid_name"
+                    return emit(payload, args)
+
+                delete_match = DELETE_LIST_RE.match(message)
+                if delete_match:
+                    list_name = (delete_match.group("name") or "").strip()
+                    if list_name and delete_named_list(lists_path, name=list_name):
+                        payload = {
+                            "ok": True,
+                            "stage": "list_deleted",
+                            "final_answer": f"Изтрих списъка «{list_name}».",
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "list_deleted"
+                    else:
+                        payload = {
+                            "ok": False,
+                            "stage": "list_delete",
+                            "final_answer": f"Не намерих списък «{list_name}».",
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "list_delete_not_found"
+                    return emit(payload, args)
+
+                load_match = LOAD_LIST_RE.match(message)
+                if load_match:
+                    list_name = (load_match.group("name") or "").strip()
+                    key = sanitize_list_name(list_name)
+                    entry = load_lists(lists_path).get("lists", {}).get(key or "")
+                    if list_name and entry:
+                        shopping_list = entry.get("items") or []
+                        message = ""
+                    else:
+                        payload = {
+                            "ok": False,
+                            "stage": "list_not_found",
+                            "final_answer": (
+                                f"Не намерих списък «{list_name}». "
+                                "Кажи «моите списъци» за да видиш имената."
+                            ),
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "list_load_not_found"
+                        return emit(payload, args)
+
             # Wrong-price feedback path (before ranking)
             wrong = parse_wrong_price_message(message) if message else None
             if wrong is not None:
@@ -532,6 +688,27 @@ def run_shop_cli(argv: list[str] | None = None) -> int:
                     }
                     op["outcome"] = "feedback_need_product"
                     return emit(payload, args)
+
+                try:
+                    check_feedback_rate_limit(
+                        profile_path,
+                        user_id=peer_id,
+                        enabled=not args.no_rate_limit and peer_id is not None,
+                    )
+                except FeedbackRateLimitExceeded as rl:
+                    payload = {
+                        "ok": False,
+                        "stage": "feedback",
+                        "final_answer": (
+                            "Достигнат е дневният лимит за жалби за грешна цена "
+                            f"(опитай пак след ~{int(rl.retry_after_s / 3600) + 1}ч)."
+                        ),
+                        "errors": [str(rl)],
+                        "user_id": peer_id,
+                    }
+                    op["outcome"] = "feedback_rate_limited"
+                    return emit(payload, args)
+
                 from bg_brochure.db.connection import connection_context
                 from bg_brochure.db.feedback import quarantine_wrong_price
                 from bg_brochure.db.migrate import apply_all_migrations

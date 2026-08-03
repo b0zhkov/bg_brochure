@@ -1,0 +1,9 @@
+[Unit]
+Description=bg-brochure unit-failure Telegram alert (%i)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/bg-brochure
+Environment=PATH=%h/.local/bin:%h/bg-brochure/.venv/bin:/usr/bin
+EnvironmentFile=-%h/.openclaw/bg-brochure.env
+ExecStart=%h/bg-brochure/deploy/alert-on-failure.sh %i

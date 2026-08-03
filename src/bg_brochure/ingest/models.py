@@ -35,6 +35,7 @@ class IngestBaselineDraft:
     confidence: float
     city_label: str | None = None
     last_seen_price: float | None = None
+    seller_name: str | None = None
 
 
 @dataclass
