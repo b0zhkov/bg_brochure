@@ -1,0 +1,17 @@
+[Unit]
+Description=bg-brochure encrypted portable export (trial-VM migration safety net)
+After=network-online.target postgresql.service docker.service
+Wants=network-online.target
+OnFailure=bg-brochure-alert@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/bg-brochure
+Environment=PATH=%h/.local/bin:%h/bg-brochure/.venv/bin:/usr/bin
+EnvironmentFile=-%h/.openclaw/bg-brochure.env
+ExecStart=/usr/bin/env bash -c 'GPG_PASSPHRASE="$(cat %h/.openclaw/portable-export-passphrase)" %h/bg-brochure/deploy/export-portable.sh'
+Nice=10
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target
