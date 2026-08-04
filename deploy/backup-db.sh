@@ -40,7 +40,12 @@ dump_via_docker() {
     return 1
   fi
   # May fail in isolated crons without docker group
-  cid="$(docker ps -qf "name=${CONTAINER}" 2>/dev/null | head -1)" || return 1
+  # Exact name match — "name=bg-brochure-db" also hits bg-brochure-db-test.
+  cid="$(docker ps -q --filter "name=^/${CONTAINER}$" 2>/dev/null | head -1)" || return 1
+  if [[ -z "${cid}" ]]; then
+    cid="$(docker ps --format '{{.ID}} {{.Names}}' 2>/dev/null \
+      | awk -v n="${CONTAINER}" '$2 == n { print $1; exit }')" || true
+  fi
   if [[ -z "${cid}" ]]; then
     return 1
   fi

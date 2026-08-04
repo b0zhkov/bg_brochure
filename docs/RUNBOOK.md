@@ -33,6 +33,12 @@ Check current health: `systemctl --user list-timers` and `openclaw cron list --j
 configured), gzipped to `~/backups/bg-brochure/bgbrochure-<STAMP>.sql.gz`,
 7-day retention (`BG_BROCHURE_BACKUP_KEEP_DAYS`).
 
+### Full portable extract (leave this VM)
+
+To take the **agent + DB + data + secrets** off a short-lived host as one
+encrypted archive, use `deploy/export-portable.sh`. Restore steps:
+[PORTABLE-RESTORE.md](./PORTABLE-RESTORE.md).
+
 ### Restoring from a backup
 
 The dump has **no `--clean`/`DROP TABLE` statements** — restoring it into a
