@@ -23,6 +23,8 @@ DEFAULT_MEMORY_ROOT = (
 DEFAULT_SESSIONS_DIRNAME = "grocery-sessions"
 DEFAULT_PROFILES_DIRNAME = "grocery-profiles"
 DEFAULT_LISTS_DIRNAME = "grocery-lists"
+DEFAULT_WATCHES_DIRNAME = "grocery-watches"
+DEFAULT_SPEND_DIRNAME = "grocery-spend"
 DEFAULT_LEGACY_SESSION = DEFAULT_MEMORY_ROOT / "grocery-session.json"
 
 # Saved/recurring shopping lists (peer-scoped, low-volume — same atomic
@@ -30,6 +32,17 @@ DEFAULT_LEGACY_SESSION = DEFAULT_MEMORY_ROOT / "grocery-session.json"
 # reasoning if this ever needs to move to a DB table for cross-user queries).
 MAX_SAVED_LISTS_PER_PEER = 20
 MAX_LIST_NAME_LEN = 40
+
+# Price watches — same per-peer JSON pattern as lists. Capped lower than
+# MAX_SAVED_LISTS_PER_PEER because the nightly watch-check job (bg-brochure-
+# watch-check) re-queries every peer's watches on every run; keeping this
+# small bounds that job's runtime as the user base grows.
+MAX_WATCHES_PER_PEER = 10
+
+# Restock spend ledger — append-only per list name (not keyed-overwrite like
+# saved lists), capped per list so a peer who restocks weekly keeps roughly
+# a year of history without the file growing unbounded.
+MAX_SPEND_ENTRIES_PER_LIST = 52
 
 # Safe peer token: alphanumerics, underscore, dash, colon → underscore
 _UNSAFE = re.compile(r"[^A-Za-z0-9._@+-]+")
@@ -116,6 +129,32 @@ def lists_path_for_peer(
     if not safe:
         raise ValueError("peer_id is empty after sanitize")
     return root / DEFAULT_LISTS_DIRNAME / f"{safe}.json"
+
+
+def watches_path_for_peer(
+    peer_id: str,
+    *,
+    memory_root: Path | None = None,
+) -> Path:
+    """Price-watches JSON path for a peer."""
+    root = memory_root or DEFAULT_MEMORY_ROOT
+    safe = sanitize_peer_id(peer_id)
+    if not safe:
+        raise ValueError("peer_id is empty after sanitize")
+    return root / DEFAULT_WATCHES_DIRNAME / f"{safe}.json"
+
+
+def spend_path_for_peer(
+    peer_id: str,
+    *,
+    memory_root: Path | None = None,
+) -> Path:
+    """Restock spend-ledger JSON path for a peer."""
+    root = memory_root or DEFAULT_MEMORY_ROOT
+    safe = sanitize_peer_id(peer_id)
+    if not safe:
+        raise ValueError("peer_id is empty after sanitize")
+    return root / DEFAULT_SPEND_DIRNAME / f"{safe}.json"
 
 
 def resolve_paths(
@@ -366,6 +405,120 @@ def delete_named_list(path: Path, *, name: str) -> bool:
     if key not in document["lists"]:
         return False
     del document["lists"][key]
+    atomic_write_json(path, document)
+    return True
+
+
+def load_watches(path: Path) -> dict[str, Any]:
+    """Load a peer's price-watches document; always has a dict 'watches' key."""
+    document = load_json(path)
+    if not isinstance(document.get("watches"), dict):
+        document["watches"] = {}
+    return document
+
+
+def save_watch(
+    path: Path,
+    *,
+    name: str,
+    product_query: str | None = None,
+    city: str | None = None,
+    max_price_bgn: float | None = None,
+    created_at: str | None = None,
+    last_notified_price: float | None = None,
+    last_notified_at: str | None = None,
+) -> bool:
+    """Save (or update) one named price watch, atomically.
+
+    `max_price_bgn=None` is a meaningful value, not "unset" — it means
+    "auto mode" (alert on a new rolling-window low rather than a fixed
+    threshold), so it is only defaulted from the existing entry, never
+    forced. Creating a new watch evicts the least-recently-created other
+    watch when this would push the peer over MAX_WATCHES_PER_PEER. Calling
+    this again for an existing name (e.g. bg-brochure-watch-check recording
+    that it just alerted) updates only the fields explicitly passed and
+    preserves the rest — this is how the nightly job updates
+    last_notified_price/last_notified_at without touching product_query/
+    city/max_price_bgn. Returns False only when `name` sanitizes to empty.
+    """
+    key = sanitize_list_name(name)
+    if not key:
+        return False
+    document = load_watches(path)
+    watches: dict[str, Any] = document["watches"]
+    existing = watches.get(key) or {}
+    is_new = key not in watches
+    watches[key] = {
+        "display_name": " ".join(str(name).split())[:MAX_LIST_NAME_LEN],
+        "product_query": (
+            product_query if product_query is not None else existing.get("product_query")
+        ),
+        "city": city if city is not None else existing.get("city"),
+        "max_price_bgn": (
+            max_price_bgn if max_price_bgn is not None else existing.get("max_price_bgn")
+        ),
+        "created_at": existing.get("created_at") or created_at,
+        "last_notified_price": (
+            last_notified_price
+            if last_notified_price is not None
+            else existing.get("last_notified_price")
+        ),
+        "last_notified_at": (
+            last_notified_at if last_notified_at is not None else existing.get("last_notified_at")
+        ),
+    }
+    if is_new and len(watches) > MAX_WATCHES_PER_PEER:
+        oldest_key = min(
+            (k for k in watches if k != key),
+            key=lambda k: watches[k].get("created_at") or "",
+            default=None,
+        )
+        if oldest_key is not None:
+            del watches[oldest_key]
+    atomic_write_json(path, document)
+    return True
+
+
+def delete_watch(path: Path, *, name: str) -> bool:
+    """Delete one named price watch; returns True if it existed."""
+    key = sanitize_list_name(name)
+    if not key:
+        return False
+    document = load_watches(path)
+    if key not in document["watches"]:
+        return False
+    del document["watches"][key]
+    atomic_write_json(path, document)
+    return True
+
+
+def load_spend(path: Path) -> dict[str, Any]:
+    """Load a peer's restock spend-ledger document; always has a dict 'spend' key."""
+    document = load_json(path)
+    if not isinstance(document.get("spend"), dict):
+        document["spend"] = {}
+    return document
+
+
+def append_spend_entry(
+    path: Path,
+    *,
+    list_name: str,
+    entry: dict[str, Any],
+) -> bool:
+    """Append one restock checkout entry for a named list, atomically.
+
+    Trims to the most recent MAX_SPEND_ENTRIES_PER_LIST entries for that
+    list. Returns False only when `list_name` sanitizes to empty.
+    """
+    key = sanitize_list_name(list_name)
+    if not key:
+        return False
+    document = load_spend(path)
+    entries: list[dict[str, Any]] = document["spend"].setdefault(key, [])
+    entries.append(entry)
+    if len(entries) > MAX_SPEND_ENTRIES_PER_LIST:
+        del entries[: len(entries) - MAX_SPEND_ENTRIES_PER_LIST]
     atomic_write_json(path, document)
     return True
 

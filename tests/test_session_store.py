@@ -10,20 +10,29 @@ import pytest
 from bg_brochure.cli.shop_cli import run_shop_cli
 from bg_brochure.session.store import (
     MAX_SAVED_LISTS_PER_PEER,
+    MAX_SPEND_ENTRIES_PER_LIST,
+    MAX_WATCHES_PER_PEER,
     RateLimitExceeded,
+    append_spend_entry,
     check_rate_limit,
     delete_named_list,
+    delete_watch,
     lists_path_for_peer,
     load_lists,
     load_profile,
     load_session,
+    load_spend,
+    load_watches,
     resolve_paths,
     sanitize_list_name,
     sanitize_peer_id,
     save_named_list,
     save_profile,
     save_session,
+    save_watch,
     session_path_for_peer,
+    spend_path_for_peer,
+    watches_path_for_peer,
 )
 
 
@@ -279,3 +288,140 @@ def test_rate_limit_exceeded(tmp_path: Path) -> None:
     finally:
         os.environ.pop("BG_BROCHURE_RATE_LIMIT_MAX", None)
         os.environ.pop("BG_BROCHURE_RATE_LIMIT_WINDOW_S", None)
+
+
+def test_save_load_delete_watch(tmp_path: Path) -> None:
+    path = watches_path_for_peer("peer-watch-1", memory_root=tmp_path)
+
+    assert save_watch(
+        path,
+        name="мляко",
+        product_query="мляко",
+        city="Sofia",
+        max_price_bgn=3.0,
+        created_at="t1",
+    )
+    document = load_watches(path)
+    assert "мляко" in document["watches"]
+    entry = document["watches"]["мляко"]
+    assert entry["product_query"] == "мляко"
+    assert entry["city"] == "Sofia"
+    assert entry["max_price_bgn"] == 3.0
+    assert entry["last_notified_price"] is None
+
+    # bg-brochure-watch-check style update: only last_notified_* change,
+    # product_query/city/max_price_bgn are preserved from the existing entry
+    assert save_watch(
+        path,
+        name="мляко",
+        last_notified_price=2.75,
+        last_notified_at="t2",
+    )
+    entry = load_watches(path)["watches"]["мляко"]
+    assert entry["product_query"] == "мляко"
+    assert entry["city"] == "Sofia"
+    assert entry["max_price_bgn"] == 3.0
+    assert entry["last_notified_price"] == 2.75
+    assert entry["last_notified_at"] == "t2"
+
+    assert delete_watch(path, name="мляко")
+    assert "мляко" not in load_watches(path)["watches"]
+    assert delete_watch(path, name="мляко") is False
+
+
+def test_watch_auto_mode_max_price_stays_none(tmp_path: Path) -> None:
+    """max_price_bgn=None is a meaningful 'auto mode' value, not 'unset'."""
+    path = watches_path_for_peer("peer-watch-2", memory_root=tmp_path)
+    assert save_watch(
+        path,
+        name="яйца",
+        product_query="яйца",
+        city=None,
+        max_price_bgn=None,
+        created_at="t1",
+    )
+    entry = load_watches(path)["watches"]["яйца"]
+    assert entry["max_price_bgn"] is None
+
+
+def test_save_watch_rejects_empty_name(tmp_path: Path) -> None:
+    path = watches_path_for_peer("peer-watch-3", memory_root=tmp_path)
+    assert save_watch(path, name="   ", product_query="мляко") is False
+
+
+def test_save_watch_evicts_oldest_over_cap(tmp_path: Path) -> None:
+    path = watches_path_for_peer("peer-watch-4", memory_root=tmp_path)
+    for i in range(MAX_WATCHES_PER_PEER):
+        save_watch(
+            path,
+            name=f"item-{i}",
+            product_query=f"item-{i}",
+            created_at=f"t{i:03d}",
+        )
+    document = load_watches(path)
+    assert len(document["watches"]) == MAX_WATCHES_PER_PEER
+    assert "item-0" in document["watches"]
+
+    save_watch(
+        path,
+        name="item-new",
+        product_query="item-new",
+        created_at=f"t{MAX_WATCHES_PER_PEER:03d}",
+    )
+    document = load_watches(path)
+    assert len(document["watches"]) == MAX_WATCHES_PER_PEER
+    assert "item-0" not in document["watches"]
+    assert "item-new" in document["watches"]
+
+
+def test_watches_isolated_per_peer(tmp_path: Path) -> None:
+    path_a = watches_path_for_peer("peer_a", memory_root=tmp_path)
+    path_b = watches_path_for_peer("peer_b", memory_root=tmp_path)
+    save_watch(path_a, name="мляко", product_query="мляко", created_at="t1")
+    assert load_watches(path_b)["watches"] == {}
+    assert "мляко" in load_watches(path_a)["watches"]
+
+
+def test_append_spend_entry_and_diff(tmp_path: Path) -> None:
+    path = spend_path_for_peer("peer-spend-1", memory_root=tmp_path)
+
+    assert load_spend(path)["spend"].get("седмична") is None
+
+    first = {"timestamp": "t1", "total_bgn": 34.20, "best_store_brand": "Lidl"}
+    assert append_spend_entry(path, list_name="Седмична", entry=first)
+    entries = load_spend(path)["spend"]["седмична"]
+    assert len(entries) == 1
+    assert entries[0]["total_bgn"] == 34.20
+
+    second = {"timestamp": "t2", "total_bgn": 31.85, "best_store_brand": "Lidl"}
+    assert append_spend_entry(path, list_name="седмична", entry=second)
+    entries = load_spend(path)["spend"]["седмична"]
+    assert len(entries) == 2
+    assert entries[-1]["total_bgn"] == 31.85
+    # Prior entry (what a restock diff would compare against) is still there
+    assert entries[-2]["total_bgn"] == 34.20
+
+
+def test_append_spend_entry_rejects_empty_name(tmp_path: Path) -> None:
+    path = spend_path_for_peer("peer-spend-2", memory_root=tmp_path)
+    assert append_spend_entry(path, list_name="   ", entry={"total_bgn": 1.0}) is False
+
+
+def test_append_spend_entry_trims_over_cap(tmp_path: Path) -> None:
+    path = spend_path_for_peer("peer-spend-3", memory_root=tmp_path)
+    for i in range(MAX_SPEND_ENTRIES_PER_LIST + 5):
+        append_spend_entry(
+            path, list_name="Седмична", entry={"timestamp": f"t{i}", "total_bgn": float(i)}
+        )
+    entries = load_spend(path)["spend"]["седмична"]
+    assert len(entries) == MAX_SPEND_ENTRIES_PER_LIST
+    # Oldest entries were trimmed, newest kept
+    assert entries[-1]["total_bgn"] == float(MAX_SPEND_ENTRIES_PER_LIST + 4)
+
+
+def test_spend_isolated_per_peer(tmp_path: Path) -> None:
+    path_a = spend_path_for_peer("peer_a", memory_root=tmp_path)
+    path_b = spend_path_for_peer("peer_b", memory_root=tmp_path)
+    append_spend_entry(path_a, list_name="списък", entry={"total_bgn": 1.0})
+    assert load_spend(path_b)["spend"] == {}
+    assert "списък" in load_spend(path_a)["spend"]

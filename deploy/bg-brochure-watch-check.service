@@ -1,0 +1,17 @@
+[Unit]
+Description=bg-brochure nightly price-watch scan (threshold + new-low alerts)
+After=network-online.target postgresql.service docker.service
+Wants=network-online.target
+OnFailure=bg-brochure-alert@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/bg-brochure
+Environment=PATH=%h/.local/bin:%h/bg-brochure/.venv/bin:/usr/bin
+EnvironmentFile=-%h/.openclaw/bg-brochure.env
+ExecStart=%h/.local/bin/bg-brochure-watch-check --format json
+Nice=10
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target

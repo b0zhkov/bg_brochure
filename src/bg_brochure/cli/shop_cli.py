@@ -49,18 +49,25 @@ from bg_brochure.session.store import (
     DEFAULT_MEMORY_ROOT,
     FeedbackRateLimitExceeded,
     RateLimitExceeded,
+    append_spend_entry,
     check_feedback_rate_limit,
     check_rate_limit,
     delete_named_list,
+    delete_watch,
     lists_path_for_peer,
     load_lists,
     load_profile,
     load_session,
+    load_spend,
+    load_watches,
     resolve_paths,
     sanitize_list_name,
     save_named_list,
     save_profile,
     save_session,
+    save_watch,
+    spend_path_for_peer,
+    watches_path_for_peer,
 )
 
 DEFAULT_USER_MD = Path.home() / ".openclaw" / "workspace" / "USER.md"
@@ -97,6 +104,29 @@ LIST_NAMES_RE = re.compile(
 # «изтрий списъка Седмична» / «delete list Weekly»
 DELETE_LIST_RE = re.compile(
     r"(?is)^\s*(?:изтрий\s+списъ(?:ка|к)|delete\s+list)\s*[:\-]?\s*(?P<name>.+)?\s*$",
+)
+# Price watches — «следи мляко под 3 лв» / «watch milk under 3». The product
+# name doubles as the watch's identifying key (no separate user-chosen name,
+# unlike saved lists), so «спри да следиш мляко» looks it up the same way.
+WATCH_ADD_RE = re.compile(
+    r"(?is)^\s*(?:следи|watch)\s+(?P<body>.+)\s*$",
+)
+# Trailing «под 3 лв» / «under 3» threshold, peeled off WATCH_ADD_RE's body
+# the same way STORE_IN_RE peels a trailing store off a wrong-price report.
+PRICE_UNDER_RE = re.compile(
+    r"(?is)\s+(?:под|for\s+under|under)\s+(?P<price>\d+(?:[.,]\d+)?)\s*(?:лв\.?|bgn)?\s*$",
+)
+# Bare «моите наблюдения» / «list watches» — enumerate active watches
+WATCH_NAMES_RE = re.compile(
+    r"(?is)^\s*(?:мои(?:те)?\s+наблюдения|list\s+watches)\s*$",
+)
+# «спри да следиш мляко» / «unwatch milk» / «stop watching milk»
+WATCH_DELETE_RE = re.compile(
+    r"(?is)^\s*(?:спри\s+да\s+следиш|unwatch|stop\s+watching)\s*[:\-]?\s*(?P<name>.+)?\s*$",
+)
+# Restock spend diff — «напазарувах пак от Седмична» / «restock Weekly»
+RESTOCK_RE = re.compile(
+    r"(?is)^\s*(?:напазарувах(?:\s+пак)?(?:\s+от)?|restock)\s*[:\-]?\s*(?P<name>.+)?\s*$",
 )
 
 logger = configure_logging("bg_brochure.shop")
@@ -664,6 +694,252 @@ def run_shop_cli(argv: list[str] | None = None) -> int:
                         }
                         op["outcome"] = "list_load_not_found"
                         return emit(payload, args)
+
+                # Price watches — same session-management slot as saved
+                # lists, but keyed by product query (not a user-chosen name):
+                # the actual price lookup happens in the nightly
+                # bg-brochure-watch-check job, not here.
+                watches_path = watches_path_for_peer(
+                    peer_id, memory_root=memory_root
+                )
+
+                if WATCH_NAMES_RE.match(message):
+                    document = load_watches(watches_path)
+                    lines = []
+                    for key, entry in sorted(document.get("watches", {}).items()):
+                        label = entry.get("display_name") or key
+                        max_price = entry.get("max_price_bgn")
+                        if max_price is not None:
+                            lines.append(f"{label} — под {float(max_price):.2f} лв")
+                        else:
+                            lines.append(f"{label} — известявам при нов минимум")
+                    if lines:
+                        final_answer = "Твоите наблюдения:\n" + "\n".join(
+                            f"{i}. {line}" for i, line in enumerate(lines, start=1)
+                        )
+                    else:
+                        final_answer = (
+                            "Нямаш активни наблюдения. Кажи «следи <продукт> под "
+                            "<цена> лв» или «следи <продукт>» за известяване при "
+                            "нов минимум."
+                        )
+                    payload = {
+                        "ok": True,
+                        "stage": "watch_names",
+                        "final_answer": final_answer,
+                        "user_id": peer_id,
+                    }
+                    op["outcome"] = "watch_names"
+                    return emit(payload, args)
+
+                watch_delete_match = WATCH_DELETE_RE.match(message)
+                if watch_delete_match:
+                    watch_query = (watch_delete_match.group("name") or "").strip()
+                    if watch_query and delete_watch(watches_path, name=watch_query):
+                        payload = {
+                            "ok": True,
+                            "stage": "watch_deleted",
+                            "final_answer": f"Спрях да следя «{watch_query}».",
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "watch_deleted"
+                    else:
+                        payload = {
+                            "ok": False,
+                            "stage": "watch_delete",
+                            "final_answer": f"Нямам наблюдение за «{watch_query}».",
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "watch_delete_not_found"
+                    return emit(payload, args)
+
+                watch_add_match = WATCH_ADD_RE.match(message)
+                if watch_add_match:
+                    watch_body = watch_add_match.group("body").strip()
+                    watch_max_price: float | None = None
+                    price_match = PRICE_UNDER_RE.search(watch_body)
+                    if price_match:
+                        watch_max_price = float(
+                            price_match.group("price").replace(",", ".")
+                        )
+                        watch_body = watch_body[: price_match.start()].strip(" .,;")
+                    watch_query = watch_body
+                    if not watch_query:
+                        payload = {
+                            "ok": False,
+                            "stage": "watch_add",
+                            "final_answer": (
+                                "Кажи какво да следя: «следи мляко под 3 лв» "
+                                "или «следи мляко»."
+                            ),
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "watch_add_need_product"
+                        return emit(payload, args)
+                    watch_saved = save_watch(
+                        watches_path,
+                        name=watch_query,
+                        product_query=watch_query,
+                        city=profile.get("city"),
+                        max_price_bgn=watch_max_price,
+                        created_at=datetime.now(timezone.utc).isoformat(),
+                    )
+                    if watch_saved:
+                        if watch_max_price is not None:
+                            final_answer = (
+                                f"Ще следя «{watch_query}» — известявам при цена "
+                                f"под {watch_max_price:.2f} лв."
+                            )
+                        else:
+                            final_answer = (
+                                f"Ще следя «{watch_query}» — известявам при нов минимум."
+                            )
+                        payload = {
+                            "ok": True,
+                            "stage": "watch_saved",
+                            "final_answer": final_answer,
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "watch_saved"
+                    else:
+                        payload = {
+                            "ok": False,
+                            "stage": "watch_add",
+                            "final_answer": "Невалиден продукт за наблюдение.",
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "watch_add_invalid"
+                    return emit(payload, args)
+
+                # Restock spend diff — re-ranks a saved list right now (unlike
+                # save/load/delete/watch above, this touches the DB) and logs
+                # what was actually paid, so the reply can show the delta vs.
+                # the last time this list was restocked.
+                restock_match = RESTOCK_RE.match(message)
+                if restock_match:
+                    restock_name = (restock_match.group("name") or "").strip()
+                    if not restock_name:
+                        payload = {
+                            "ok": False,
+                            "stage": "restock",
+                            "final_answer": (
+                                "Кажи кой списък — «напазарувах пак от <име>»."
+                            ),
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "restock_need_name"
+                        return emit(payload, args)
+                    restock_key = sanitize_list_name(restock_name)
+                    restock_list_entry = load_lists(lists_path).get("lists", {}).get(
+                        restock_key or ""
+                    )
+                    if not restock_list_entry:
+                        payload = {
+                            "ok": False,
+                            "stage": "restock",
+                            "final_answer": (
+                                f"Не намерих списък «{restock_name}». "
+                                "Кажи «моите списъци» за да видиш имената."
+                            ),
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "restock_list_not_found"
+                        return emit(payload, args)
+
+                    from bg_brochure.cli.io_models import parse_shopping_list
+                    from bg_brochure.db.connection import connection_context
+                    from bg_brochure.db.migrate import apply_all_migrations
+                    from bg_brochure.db.search import search_catalog_for_list
+                    from bg_brochure.geo.availability import filter_offers_for_city
+                    from bg_brochure.ranking.rank import rank_stores
+
+                    restock_city = profile.get("city")
+                    restock_items = parse_shopping_list(
+                        restock_list_entry.get("items") or []
+                    )
+                    with connection_context() as connection:
+                        apply_all_migrations(connection)
+                        restock_catalog = search_catalog_for_list(
+                            connection, restock_items, city=restock_city
+                        )
+                    restock_offers = filter_offers_for_city(
+                        restock_catalog.offers, restock_city
+                    )
+                    restock_result = rank_stores(
+                        restock_items, restock_offers, restock_catalog.baselines
+                    )
+
+                    if not restock_result.ranked_baskets:
+                        payload = {
+                            "ok": False,
+                            "stage": "restock",
+                            "final_answer": (
+                                f"Не намерих оферти за «{restock_name}» точно сега "
+                                "— опитай пак по-късно."
+                            ),
+                            "user_id": peer_id,
+                        }
+                        op["outcome"] = "restock_no_offers"
+                        return emit(payload, args)
+
+                    restock_best = restock_result.ranked_baskets[0]
+                    spend_path = spend_path_for_peer(
+                        peer_id, memory_root=memory_root
+                    )
+                    prior_entries = (
+                        load_spend(spend_path).get("spend", {}).get(restock_key or "", [])
+                    )
+                    prior_entry = prior_entries[-1] if prior_entries else None
+
+                    spend_entry = {
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "city": restock_city,
+                        "best_store_id": restock_best.store_id,
+                        "best_store_brand": restock_best.store_brand,
+                        "total_bgn": restock_best.total_bgn,
+                        "line_items": [
+                            {
+                                "item_name": line.item_name,
+                                "unit_price_bgn": line.unit_price_bgn,
+                                "line_total_bgn": line.line_total_bgn,
+                            }
+                            for line in restock_best.line_items
+                        ],
+                    }
+                    append_spend_entry(
+                        spend_path, list_name=restock_name, entry=spend_entry
+                    )
+
+                    prior_total = (
+                        prior_entry.get("total_bgn") if prior_entry else None
+                    )
+                    if prior_total is not None:
+                        delta_pct = (
+                            (restock_best.total_bgn - float(prior_total))
+                            / float(prior_total)
+                            * 100.0
+                            if prior_total
+                            else 0.0
+                        )
+                        final_answer = (
+                            f"«{restock_name}»: {restock_best.total_bgn:.2f} лв "
+                            f"в {restock_best.store_brand} (беше "
+                            f"{float(prior_total):.2f} лв, {delta_pct:+.1f}%)."
+                        )
+                    else:
+                        final_answer = (
+                            f"Записах първата покупка на «{restock_name}»: "
+                            f"{restock_best.total_bgn:.2f} лв в "
+                            f"{restock_best.store_brand}."
+                        )
+                    payload = {
+                        "ok": True,
+                        "stage": "restock",
+                        "final_answer": final_answer,
+                        "user_id": peer_id,
+                    }
+                    op["outcome"] = "restock"
+                    return emit(payload, args)
 
             # Wrong-price feedback path (before ranking)
             wrong = parse_wrong_price_message(message) if message else None

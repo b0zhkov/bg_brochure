@@ -47,6 +47,7 @@ bg-brochure-admin-prices = "bg_brochure.cli.admin_prices_cli:main"
 bg-brochure-brochures = "bg_brochure.cli.brochures_cli:main"
 bg-brochure-download-brochures = "bg_brochure.cli.download_brochures_cli:main"
 bg-brochure-kolkostruva = "bg_brochure.cli.kolkostruva_cli:main"
+bg-brochure-watch-check = "bg_brochure.cli.watch_check_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

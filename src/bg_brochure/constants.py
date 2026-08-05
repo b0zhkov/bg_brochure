@@ -827,3 +827,14 @@ KOLKOSTRUVA_EKATTE_TO_CITY: dict[str, str] = {
     "10135": "Varna",
     "07079": "Burgas",
 }
+
+# bg-brochure-watch-check: nightly scan of every peer's price watches
+# (session/store.py grocery-watches/). "Auto mode" watches (no user-set
+# max_price_bgn) alert on a genuine new low vs this trailing window, read
+# from the price_history ledger (sql/008_price_history.sql).
+WATCH_HISTORY_WINDOW_DAYS: int = 90
+# A new low must clear the last-notified price by at least this fraction to
+# trigger a repeat alert — avoids re-notifying on rounding-level noise.
+WATCH_MIN_DROP_FRACTION: float = 0.01
+# Last run report (relative to project root)
+WATCH_CHECK_REPORT_RELATIVE_PATH: str = "data/raw/watch-check-last.json"

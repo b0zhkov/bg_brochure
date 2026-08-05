@@ -11,6 +11,7 @@ from bg_brochure.cli.shop_cli import (
     read_default_city,
     run_shop_cli,
 )
+from bg_brochure.session.store import load_spend, load_watches, spend_path_for_peer, watches_path_for_peer
 
 
 def test_normalize_callback() -> None:
@@ -232,3 +233,179 @@ def test_shop_cli_callback_restores_session(capsys, tmp_path: Path) -> None:
     payload = json.loads(out)
     assert payload.get("shopping_list")
     assert len(payload["shopping_list"]) >= 2
+
+
+def test_watch_add_with_threshold(capsys, tmp_path: Path) -> None:
+    memory = tmp_path / "memory"
+    code = run_shop_cli(
+        [
+            "--user-id",
+            "peer-watch-1",
+            "--memory-root",
+            str(memory),
+            "--message",
+            "следи мляко под 3 лв",
+            "--no-require-city",
+            "--no-rate-limit",
+            "--user-md",
+            str(tmp_path / "no-user.md"),
+            "--format",
+            "json",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    payload = json.loads(out)
+    assert payload.get("stage") == "watch_saved"
+    assert "мляко" in payload.get("final_answer", "")
+
+    document = load_watches(watches_path_for_peer("peer-watch-1", memory_root=memory))
+    entry = document["watches"]["мляко"]
+    assert entry["product_query"] == "мляко"
+    assert entry["max_price_bgn"] == 3.0
+
+
+def test_watch_add_auto_mode_no_price(capsys, tmp_path: Path) -> None:
+    memory = tmp_path / "memory"
+    code = run_shop_cli(
+        [
+            "--user-id",
+            "peer-watch-2",
+            "--memory-root",
+            str(memory),
+            "--message",
+            "следи ориз",
+            "--no-require-city",
+            "--no-rate-limit",
+            "--user-md",
+            str(tmp_path / "no-user.md"),
+            "--format",
+            "json",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    payload = json.loads(out)
+    assert payload.get("stage") == "watch_saved"
+
+    entry = load_watches(watches_path_for_peer("peer-watch-2", memory_root=memory))[
+        "watches"
+    ]["ориз"]
+    assert entry["max_price_bgn"] is None
+
+
+def test_watch_list_and_delete(capsys, tmp_path: Path) -> None:
+    memory = tmp_path / "memory"
+    user_md = str(tmp_path / "no-user.md")
+    base = [
+        "--user-id",
+        "peer-watch-3",
+        "--memory-root",
+        str(memory),
+        "--no-require-city",
+        "--no-rate-limit",
+        "--user-md",
+        user_md,
+        "--format",
+        "json",
+    ]
+
+    # No watches yet
+    code = run_shop_cli([*base, "--message", "моите наблюдения"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert payload.get("stage") == "watch_names"
+    assert "Нямаш" in payload.get("final_answer", "")
+
+    # Add one, then list again
+    run_shop_cli([*base, "--message", "следи мляко под 3 лв"])
+    capsys.readouterr()
+    code = run_shop_cli([*base, "--message", "моите наблюдения"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert "мляко" in payload.get("final_answer", "")
+
+    # Delete it
+    code = run_shop_cli([*base, "--message", "спри да следиш мляко"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert payload.get("stage") == "watch_deleted"
+
+    # Deleting again reports not-found
+    code = run_shop_cli([*base, "--message", "спри да следиш мляко"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert payload.get("stage") == "watch_delete"
+
+
+def test_restock_logs_and_diffs_against_prior_checkout(capsys, tmp_path: Path) -> None:
+    memory = tmp_path / "memory"
+    user_md = str(tmp_path / "no-user.md")
+    base = [
+        "--user-id",
+        "peer-restock-1",
+        "--memory-root",
+        str(memory),
+        "--no-require-city",
+        "--no-rate-limit",
+        "--user-md",
+        user_md,
+        "--format",
+        "json",
+    ]
+
+    # Build + confirm a list, then save it
+    run_shop_cli([*base, "--message", "2 л мляко, 1 кг ориз"])
+    capsys.readouterr()
+    run_shop_cli([*base, "--callback", "grocery:confirm"])
+    capsys.readouterr()
+    code = run_shop_cli([*base, "--message", "запази списъка като Седмична"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert payload.get("stage") == "list_saved"
+
+    # First restock: no prior checkout, records the ledger's first entry
+    code = run_shop_cli([*base, "--message", "напазарувах пак от Седмична"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert payload.get("stage") == "restock"
+    assert "Записах първата покупка" in payload.get("final_answer", "")
+
+    spend = load_spend(spend_path_for_peer("peer-restock-1", memory_root=memory))
+    entries = spend["spend"]["седмична"]
+    assert len(entries) == 1
+
+    # Second restock: now diffs against the first checkout
+    code = run_shop_cli([*base, "--message", "напазарувах пак от Седмична"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert payload.get("stage") == "restock"
+    assert "беше" in payload.get("final_answer", "")
+
+    spend = load_spend(spend_path_for_peer("peer-restock-1", memory_root=memory))
+    entries = spend["spend"]["седмична"]
+    assert len(entries) == 2
+
+
+def test_restock_unknown_list_reports_not_found(capsys, tmp_path: Path) -> None:
+    memory = tmp_path / "memory"
+    code = run_shop_cli(
+        [
+            "--user-id",
+            "peer-restock-2",
+            "--memory-root",
+            str(memory),
+            "--message",
+            "напазарувах пак от Няма такъв",
+            "--no-require-city",
+            "--no-rate-limit",
+            "--user-md",
+            str(tmp_path / "no-user.md"),
+            "--format",
+            "json",
+        ]
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert payload.get("stage") == "restock"
+    assert payload.get("ok") is False

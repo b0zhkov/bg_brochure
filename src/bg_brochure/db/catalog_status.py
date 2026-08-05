@@ -11,7 +11,11 @@ from typing import Any
 from psycopg import Connection
 
 from bg_brochure.config import PROJECT_ROOT
-from bg_brochure.constants import INGEST_REPORT_RELATIVE_PATH, KOLKOSTRUVA_REPORT_RELATIVE_PATH
+from bg_brochure.constants import (
+    INGEST_REPORT_RELATIVE_PATH,
+    KOLKOSTRUVA_REPORT_RELATIVE_PATH,
+    WATCH_CHECK_REPORT_RELATIVE_PATH,
+)
 from bg_brochure.ingest.extract_product_page import is_known_retail_seller
 from bg_brochure.ranking.brands import canonicalize_brand
 
@@ -91,6 +95,8 @@ class CatalogStatus:
     ingest_age_hours: float | None = None
     last_kolkostruva_report: dict[str, Any] | None = None
     kolkostruva_age_hours: float | None = None
+    last_watch_check_report: dict[str, Any] | None = None
+    watch_check_age_hours: float | None = None
     checked_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     healthy: bool = False
     slo_ok: bool = False
@@ -208,6 +214,15 @@ def collect_catalog_status(connection: Connection) -> CatalogStatus:
         except (OSError, json.JSONDecodeError, TypeError):
             status.warnings.append(f"could not read {kolkostruva_report_path}")
 
+    watch_check_report_path = PROJECT_ROOT / WATCH_CHECK_REPORT_RELATIVE_PATH
+    if watch_check_report_path.is_file():
+        try:
+            status.last_watch_check_report = json.loads(
+                watch_check_report_path.read_text(encoding="utf-8")
+            )
+        except (OSError, json.JSONDecodeError, TypeError):
+            status.warnings.append(f"could not read {watch_check_report_path}")
+
     # Ingest age: freshest of broshura report, brochure extracts, catalog activity
     age_candidates: list[datetime] = []
     if status.last_ingest_report:
@@ -272,6 +287,24 @@ def collect_catalog_status(connection: Connection) -> CatalogStatus:
                 status.warnings.append("could not parse last kolkostruva finished_at")
     else:
         status.warnings.append("no kolkostruva ingest report — official feed never ran")
+
+    # Watch-check going stale is not flagged as a warning the way kolkostruva
+    # is — it's opt-in (no watches saved yet is a normal, common state) and
+    # not on the ranking critical path, unlike the official feed above.
+    if status.last_watch_check_report:
+        finished = status.last_watch_check_report.get("finished_at")
+        if finished:
+            try:
+                finished_dt = datetime.fromisoformat(
+                    str(finished).replace("Z", "+00:00")
+                )
+                if finished_dt.tzinfo is None:
+                    finished_dt = finished_dt.replace(tzinfo=timezone.utc)
+                status.watch_check_age_hours = (
+                    now - finished_dt.astimezone(timezone.utc)
+                ).total_seconds() / 3600.0
+            except (TypeError, ValueError):
+                status.warnings.append("could not parse last watch-check finished_at")
 
     if status.active_promotions == 0:
         status.warnings.append("no active promotions — reseed or ingest")
@@ -433,6 +466,8 @@ def status_to_dict(status: CatalogStatus) -> dict[str, Any]:
         "ingest_age_hours": status.ingest_age_hours,
         "last_kolkostruva_report": status.last_kolkostruva_report,
         "kolkostruva_age_hours": status.kolkostruva_age_hours,
+        "last_watch_check_report": status.last_watch_check_report,
+        "watch_check_age_hours": status.watch_check_age_hours,
         "warnings": list(status.warnings),
         "checked_at": status.checked_at.isoformat(),
     }
@@ -455,6 +490,8 @@ def format_status_text(status: CatalogStatus) -> str:
         lines.append(f"ingest_age_hours={status.ingest_age_hours:.1f}")
     if status.kolkostruva_age_hours is not None:
         lines.append(f"kolkostruva_age_hours={status.kolkostruva_age_hours:.1f}")
+    if status.watch_check_age_hours is not None:
+        lines.append(f"watch_check_age_hours={status.watch_check_age_hours:.1f}")
     if status.by_seller:
         top = list(status.by_seller.items())[:8]
         lines.append(

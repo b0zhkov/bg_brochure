@@ -1,0 +1,13 @@
+[Unit]
+Description=Nightly bg-brochure price-watch scan
+
+[Timer]
+# After ingest (04:30), gc (05:00), kolkostruva (05:15) — so a watch's price
+# reflects the freshest catalog + official feed of the day.
+OnCalendar=*-*-* 05:30:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=bg-brochure-watch-check.service
+
+[Install]
+WantedBy=timers.target
